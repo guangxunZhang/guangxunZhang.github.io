@@ -205,6 +205,11 @@ footer{margin-top:64px;padding-top:56px;border-top:1px solid var(--rule)}
 footer .top{color:var(--muted)}
 footer .top:hover{color:var(--fg)}
 
+/* generative art: a small animated figure for each paper */
+.pub{display:grid;grid-template-columns:204px minmax(0,1fr);column-gap:28px}
+.pub>*{grid-column:2}
+.pub>.pfig{grid-column:1;grid-row:1/span 2;align-self:start;width:204px;height:136px;margin-top:3px;border-radius:10px;background:var(--surface);box-shadow:0 0 0 1px var(--rule)}
+
 /* reveal */
 .js .reveal{opacity:0;transform:translateY(12px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
 .js .reveal.in{opacity:1;transform:none}
@@ -234,6 +239,8 @@ footer .top:hover{color:var(--fg)}
   .news li{grid-template-columns:1fr;gap:2px}
 }
 @media (max-width:700px){
+  .pub{grid-template-columns:96px minmax(0,1fr);column-gap:16px}
+  .pub>.pfig{width:96px;height:64px}
   .theater{grid-template-columns:1fr;padding:8px}
   .playlist{flex-direction:row;height:auto;min-height:0;overflow-x:auto;overflow-y:hidden;padding:0 0 4px}
   .playlist li{flex:0 0 auto}
@@ -313,6 +320,7 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribu
 
   <h3 class="sub-h">Preprints</h3>
   <article class="pub">
+    <canvas class="pfig" data-fig="jive" aria-hidden="true"></canvas>
     <div class="venue">ICLR 2027<small>under review</small></div>
     <div>
       <p class="t">JIVE: Jacobian-Informed Volume Expansion for Diverse Generative Sampling</p>
@@ -324,6 +332,7 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribu
 
   <h3 class="sub-h">Selected Publications</h3>
   <article class="pub star">
+    <canvas class="pfig" data-fig="smf" aria-hidden="true"></canvas>
     <div class="venue">CVPR 2026<small>Highlight</small></div>
     <div>
       <p class="t">Stable Mean Flow: Lyapunov-Inspired One-Step Flow Matching</p>
@@ -333,6 +342,7 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribu
     </div>
   </article>
   <article class="pub">
+    <canvas class="pfig" data-fig="cap" aria-hidden="true"></canvas>
     <div class="venue">RSS 2026</div>
     <div>
       <p class="t">Contact-Anchored Policies: Contact Conditioning Creates Strong Robot Utility Models</p>
@@ -342,6 +352,7 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribu
     </div>
   </article>
   <article class="pub">
+    <canvas class="pfig" data-fig="idc" aria-hidden="true"></canvas>
     <div class="venue">NTCI 2025</div>
     <div>
       <p class="t">Multi-Scale Pyramid Feature Integration and Style-Mixing Contrastive Analysis for Robust Invasive Ductal Carcinoma Detection</p>
@@ -827,6 +838,169 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribu
   if(!('IntersectionObserver' in window)){els.forEach(function(el){el.classList.add('in')});return}
   var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})});
   els.forEach(function(el){io.observe(el)});
+})();
+</script>
+<script>
+// generative art: a small animated figure for each paper, each an abstraction of the paper's idea
+(function(){
+  var root=document.documentElement,RM=matchMedia('(prefers-reduced-motion: reduce)').matches,C={},subs=[];
+  function hex(n,f){
+    var v=getComputedStyle(root).getPropertyValue(n).trim().replace('#','');
+    if(v.length===3)v=v.replace(/./g,'$&$&');
+    var k=parseInt(v,16);return v.length===6&&!isNaN(k)?[k>>16&255,k>>8&255,k&255]:f;
+  }
+  function colors(){
+    C.accent=hex('--accent',[87,6,140]);C.warm=hex('--g-dot',[180,84,28]);C.fg=hex('--fg',[23,22,26]);
+    C.muted=hex('--muted',[95,93,102]);C.surface=hex('--surface',[255,255,255]);C.faint=hex('--faint',[151,148,156]);C.dark=C.fg[0]>128;
+    subs.forEach(function(f){f()});
+  }
+  function ink(c,a){return 'rgba('+c[0]+','+c[1]+','+c[2]+','+(a<0?0:a>1?1:a).toFixed(3)+')'}
+  function mix(a,b,k){k=k<0?0:k>1?1:k;return[Math.round(a[0]+(b[0]-a[0])*k),Math.round(a[1]+(b[1]-a[1])*k),Math.round(a[2]+(b[2]-a[2])*k)]}
+  function ss(x){x=x<0?0:x>1?1:x;return x*x*(3-2*x)}
+  function seg(p,a,b){return ss((p-a)/(b-a))}
+  function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;var t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+  function hash(x,y){var h=Math.sin(x*127.1+y*311.7)*43758.5453;return h-Math.floor(h)}
+  function noise(x,y){
+    var ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;
+    fx=fx*fx*fx*(fx*(fx*6-15)+10);fy=fy*fy*fy*(fy*(fy*6-15)+10);
+    var a=hash(ix,iy),b=hash(ix+1,iy),c=hash(ix,iy+1),d=hash(ix+1,iy+1);
+    return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy;
+  }
+  colors();
+  new MutationObserver(colors).observe(root,{attributes:true,attributeFilter:['data-theme']});
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',colors);
+
+  // one small looping drawing per publication
+  (function(){
+    var figs=[].slice.call(document.querySelectorAll('canvas.pfig'));if(!figs.length)return;
+    var TAU=Math.PI*2;
+    function dot(x,px,py,r,c){x.beginPath();x.arc(px,py,r,0,TAU);x.fillStyle=c;x.fill()}
+    // the same vocabulary as Fig. 1: thin rings for the noise density, banded fills for the data density
+    function rings(x,cx,cy,r){for(var k=1;k<=3;k++){x.beginPath();x.arc(cx,cy,r*k/3,0,TAU);x.strokeStyle=ink(C.muted,.62-.13*k);x.lineWidth=1;x.stroke()}}
+    function blob(x,cx,cy,ra,rb,rot){for(var k=0;k<3;k++){var q=[1,.68,.38][k];x.beginPath();x.ellipse(cx,cy,ra*q,rb*q,rot,0,TAU);x.fillStyle=ink(C.accent,C.dark?.13:.1);x.fill();x.strokeStyle=ink(C.accent,.26+.1*k);x.lineWidth=1;x.stroke()}}
+    function mark(x,px,py,r,c){x.beginPath();x.arc(px,py,r,0,TAU);x.fillStyle=ink(C.surface,1);x.fill();x.strokeStyle=c;x.lineWidth=1.2;x.stroke()}
+    // tiny caption inside a figure; left out when the figure is too small to read it
+    function tag(x,s,px,py,c,u){if(u<90)return;x.font='600 '+(u*.07).toFixed(1)+'px Inter,system-ui,sans-serif';x.textBaseline='top';x.fillStyle=c;x.fillText(s.toUpperCase(),px,py)}
+    function grad(x,x0,x1,a){var g=x.createLinearGradient(x0,0,x1,0);g.addColorStop(0,ink(C.muted,.5*a));g.addColorStop(1,ink(C.accent,.95*a));return g}
+    var D={
+      // JIVE: a batch of noise samples. Without JIVE their endpoints contract onto one spot (mode collapse);
+      // with JIVE the volume they span expands and the samples spread over the data density.
+      jive:function(x,w,u,t){
+        var p=(t/9)%1,g=seg(p,.02,.24),kx=seg(p,.42,.64),ka=.1+.9*kx,fade=1-seg(p,.92,1),ua=1.3,i,k;
+        var c0x=.3,c0y=.56,c1x=1.18,c1y=.56,cu=Math.cos(ua),su=Math.sin(ua);
+        var ST=[[.06,-.16],[-.1,-.12],[-.02,-.02],[.13,-.02],[-.09,.1],[.05,.13]],EN=[[-.25,.05],[-.15,-.05],[-.05,.05],[.05,-.05],[.15,.05],[.25,-.04]];
+        rings(x,c0x*u,c0y*u,.24*u);blob(x,c1x*u,c1y*u,.34*u,.17*u,ua);
+        tag(x,'w/o JIVE',.07*u,.07*u,ink(C.muted,(1-kx)*fade),u);tag(x,'JIVE',.07*u,.07*u,ink(C.accent,kx*fade),u);
+        x.globalAlpha=fade;
+        // the volume spanned by the endpoints
+        if(g>=1){x.beginPath();x.ellipse(c1x*u,c1y*u,(.03+.3*ka)*u,(.03+.09*ka)*u,ua,0,TAU);x.strokeStyle=ink(C.accent,.95);x.lineWidth=1.2;x.stroke()}
+        for(i=0;i<6;i++){
+          var sx=(c0x+ST[i][0])*u,sy=(c0y+ST[i][1])*u,a=EN[i][0]*ka,b=EN[i][1]*ka,ex=(c1x+a*cu-b*su)*u,ey=(c1y+a*su+b*cu)*u,h=(ex-sx)*.5;
+          x.beginPath();x.moveTo(sx,sy);
+          for(k=1;k<=20;k++){var q=k/20*g,v=1-q;x.lineTo(v*v*v*sx+3*v*v*q*(sx+h)+3*v*q*q*(ex-h)+q*q*q*ex,v*v*v*sy+3*v*v*q*sy+3*v*q*q*ey+q*q*q*ey)}
+          x.strokeStyle=grad(x,c0x*u,c1x*u,1);x.lineWidth=1.2;x.stroke();
+          dot(x,sx,sy,.017*u,ink(C.fg,.85));
+          if(g>=1)mark(x,ex,ey,.027*u,ink(C.accent,1));
+        }
+        x.globalAlpha=1;
+      },
+      // Stable Mean Flow, side by side with Mean Flow: the same noise points sent to the data. Mean Flow's
+      // trajectories wander and cross; Stable Mean Flow's are straight and stay in order. The paths themselves are
+      // fixed (a noise point always takes the same path); only the sample dots move along them.
+      smf:function(x,w,u,t){
+        var rows=[{y:.3,s:0,n:'Mean Flow'},{y:.78,s:1,n:'Stable Mean Flow'}],sh=(t%2.4)/.7,K=30,i,j,k,q;
+        var ST=[[-.05,-.12],[.06,-.045],[-.07,.04],[.04,.12]],EN=[[0,-.14],[.035,-.05],[-.035,.05],[0,.14]],PM=[2,0,3,1],PH=[.1,.62,.33,.85];
+        // Mean Flow lands somewhere else: its own endpoints, scattered, some off the dense part of the data
+        var EM=[[.075,-.17],[-.065,-.03],[.095,.075],[-.03,.185]];
+        x.beginPath();x.moveTo(.07*u,.525*u);x.lineTo(w-.07*u,.525*u);x.strokeStyle=ink(C.faint,.35);x.lineWidth=1;x.stroke();
+        for(j=0;j<2;j++){
+          var R=rows[j],col=R.s?C.accent:C.muted,cx=.34,dx=1.2;
+          tag(x,R.n,.07*u,(R.y-.25)*u,ink(col,R.s?1:.9),u);
+          rings(x,cx*u,R.y*u,.17*u);blob(x,dx*u,R.y*u,.19*u,.1*u,Math.PI/2);
+          for(i=0;i<4;i++){
+            var sx=(cx+ST[i][0])*u,sy=(R.y+ST[i][1])*u,e=R.s?EN[i]:EM[PM[i]],ex=(dx+e[0])*u,ey=(R.y+e[1])*u,P=[];
+            for(k=0;k<=K;k++){
+              q=k/K;var py=sy+(ey-sy)*q;
+              if(!R.s){var env=Math.sin(Math.PI*q);py+=(.075*Math.sin(TAU*(1.3*q+PH[i]))+.035*Math.sin(TAU*(2.9*q+PH[3-i])))*env*u}
+              P.push([sx+(ex-sx)*q,py]);
+            }
+            // stop just short of the endpoint marker and finish with an arrowhead along the path's direction
+            var a=P[K-2],b=P[K-1],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=(b[0]-a[0])/L,ny=(b[1]-a[1])/L,hd=.042*u;
+            x.beginPath();x.moveTo(P[0][0],P[0][1]);for(k=1;k<K;k++)x.lineTo(P[k][0],P[k][1]);
+            x.moveTo(b[0]-nx*hd-ny*hd*.45,b[1]-ny*hd+nx*hd*.45);x.lineTo(b[0],b[1]);x.lineTo(b[0]-nx*hd+ny*hd*.45,b[1]-ny*hd-nx*hd*.45);
+            x.strokeStyle=ink(col,R.s?.9:.75);x.lineWidth=1.1;x.stroke();
+            dot(x,sx,sy,.016*u,ink(C.fg,.85));mark(x,ex,ey,.022*u,ink(col,1));
+            if(sh<1){q=1-(1-sh)*(1-sh);k=Math.min(K-1,q*(K-1)|0);dot(x,P[k][0],P[k][1],.02*u,ink(col,1-sh*.4))}
+          }
+        }
+      },
+      // Contact-Anchored Policies: a parallel-jaw gripper reaches for the contact anchor on a mug, closes, lifts it,
+      // sets it down and lets go.
+      cap:function(x,w,u,t){
+        var p=(t/7.5)%1,ty=.87*u,mx=.93*u,mw=.21*u,mh=.28*u,fl=.16*u;
+        var ap=seg(p,0,.3)*(1-seg(p,.84,1)),cl=seg(p,.3,.42)*(1-seg(p,.74,.82)),lift=seg(p,.42,.56)*(1-seg(p,.62,.74))*.2*u;
+        var top=ty-mh-lift,l=mx-mw/2,r=mx+mw/2,b=top+mh,k=.035*u,ax=.36*u,ay=.2*u,bx=mx,by=ty-mh-(fl-.1*u),qx=mx,qy=.1*u,v=1-ap;
+        var gx=v*v*ax+2*v*ap*qx+ap*ap*bx,gy=v*v*ay+2*v*ap*qy+ap*ap*by-lift,hw=.17*u+(mw/2+.029*u-.17*u)*cl,acy=top+.075*u,s;
+        function rr(X,Y,W,H,Rr,fill,stroke){x.beginPath();if(x.roundRect)x.roundRect(X,Y,W,H,Rr);else x.rect(X,Y,W,H);if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.stroke()}}
+        // table and the planned reach
+        x.lineWidth=1;x.strokeStyle=ink(C.faint,.7);x.beginPath();x.moveTo(.12*u,ty);x.lineTo(w-.12*u,ty);x.stroke();
+        x.setLineDash([2,4]);x.strokeStyle=ink(C.muted,.6);x.beginPath();x.moveTo(ax,ay+fl);x.quadraticCurveTo(qx,qy+fl,mx,ty-mh+.03*u);x.stroke();x.setLineDash([]);
+        // mug: handle, body, rim
+        x.lineWidth=.03*u;x.strokeStyle=ink(C.fg,.75);x.beginPath();x.moveTo(r-.012*u,top+.12*u);x.bezierCurveTo(r+.11*u,top+.09*u,r+.11*u,top+.26*u,r-.014*u,top+.225*u);x.stroke();
+        x.lineWidth=1.3;x.beginPath();x.moveTo(l,top);x.lineTo(l+.012*u,b-k);x.quadraticCurveTo(l+.014*u,b,l+.014*u+k,b);x.lineTo(r-.014*u-k,b);x.quadraticCurveTo(r-.014*u,b,r-.012*u,b-k);x.lineTo(r,top);x.closePath();
+        x.fillStyle=ink(mix(C.surface,C.warm,.2),1);x.fill();x.strokeStyle=ink(C.fg,.8);x.stroke();
+        x.beginPath();x.ellipse(mx,top,mw/2,.024*u,0,0,TAU);x.fillStyle=ink(mix(C.surface,C.warm,.08),1);x.fill();x.stroke();
+        // contact anchor with a ripple
+        var rp=(t*.7)%1;x.lineWidth=1;x.beginPath();x.arc(mx,acy,(.03+.09*rp)*u,0,TAU);x.strokeStyle=ink(C.accent,.8*(1-rp));x.stroke();
+        dot(x,mx,acy,.026*u,ink(C.accent,1));
+        // gripper: forearm, wrist, palm rail, two fingers with pads
+        x.lineWidth=1;
+        rr(gx-.035*u,gy-.6*u,.07*u,.53*u,.02*u,ink(mix(C.surface,C.fg,.2),1),ink(C.fg,.55));
+        rr(gx-.06*u,gy-.105*u,.12*u,.075*u,.016*u,ink(mix(C.surface,C.fg,.55),1));
+        dot(x,gx,gy-.068*u,.014*u,ink(C.surface,1));
+        rr(gx-.205*u,gy-.04*u,.41*u,.046*u,.02*u,ink(mix(C.surface,C.fg,.88),1));
+        for(s=-1;s<=1;s+=2){
+          var fx=gx+s*hw;
+          rr(fx-.017*u,gy-.012*u,.034*u,fl+.012*u,.012*u,ink(mix(C.surface,C.fg,.88),1));
+          rr(s<0?fx+.017*u:fx-.029*u,gy+fl-.072*u,.012*u,.066*u,.005*u,ink(C.warm,1));
+        }
+      },
+      // IDC detection: stained cells seen through a pyramid of scales, while the stain style keeps shifting
+      idc:function(x,w,s,t,f){
+        var i,c,AR=w/s;
+        if(!f.cells){var r=rng(7),G=7,GX=Math.round(G*AR);f.cells=[];for(var j=0;j<G;j++)for(i=0;i<GX;i++)f.cells.push({x:.06+(AR-.12)*(i+.5+(r()-.5)*.72)/GX,y:.06+.88*(j+.5+(r()-.5)*.72)/G,r:.026+r()*.03,u:r(),ph:r()*TAU})}
+        var fx=AR/2+(AR/2-.3)*Math.sin(t*.42),fy=.5+.2*Math.sin(t*.31+1.3),sz=[.58,.37,.19];
+        for(i=0;i<f.cells.length;i++){
+          c=f.cells[i];
+          var tum=Math.exp(-((c.x-AR*.62)*(c.x-AR*.62)+(c.y-.4)*(c.y-.4))/.045),col=mix(C.accent,C.warm,c.u*.55+.45*(.5+.5*Math.sin(t*.5+c.ph*.35))-tum*.5);
+          var inside=Math.abs(c.x-fx)<sz[2]/2&&Math.abs(c.y-fy)<sz[2]/2;
+          x.beginPath();x.arc(c.x*s,c.y*s,c.r*s*(1+.06*Math.sin(t*1.1+c.ph)),0,TAU);
+          x.fillStyle=ink(col,.14+.5*tum);x.fill();x.strokeStyle=ink(inside?C.fg:col,inside?.95:.6);x.lineWidth=inside?1.4:1;x.stroke();
+        }
+        for(i=0;i<3;i++){x.strokeStyle=ink(C.fg,[.2,.38,.85][i]);x.lineWidth=i===2?1.4:1;x.strokeRect((fx-sz[i]/2)*s,(fy-sz[i]/2)*s,sz[i]*s,sz[i]*s)}
+      }
+    };
+    var F=[],raf=0,last=0;
+    function paint(f){var x=f.cx;x.setTransform(f.d,0,0,f.d,0,0);x.clearRect(0,0,f.w,f.h);x.lineCap='round';x.lineJoin='round';f.draw(x,f.w,f.h,f.t,f)}
+    function frame(now){
+      raf=0;var dt=Math.min(now-(last||now),50)/1000,any=false;last=now;
+      F.forEach(function(f){if(!f.on||!f.w)return;any=true;f.k+=((f.fast?2.6:1)-f.k)*.08;f.t+=dt*f.k;paint(f)});
+      if(any&&!document.hidden)raf=requestAnimationFrame(frame);
+    }
+    function start(){if(!raf&&!RM&&!document.hidden){last=0;raf=requestAnimationFrame(frame)}}
+    var io='IntersectionObserver' in window?new IntersectionObserver(function(es){es.forEach(function(e){F.forEach(function(f){if(f.cv===e.target)f.on=e.isIntersecting})});start()}):null;
+    figs.forEach(function(cv,i){
+      var f={cv:cv,cx:cv.getContext('2d'),draw:D[cv.getAttribute('data-fig')],t:RM?4.2:2.4+i*1.7,k:1,on:!io,w:0,d:1};if(!f.draw)return;
+      function fit(){var w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;f.w=w;f.h=h;f.d=Math.min(2,devicePixelRatio||1);cv.width=Math.round(w*f.d);cv.height=Math.round(h*f.d);paint(f)}
+      if('ResizeObserver' in window)new ResizeObserver(fit).observe(cv);else addEventListener('resize',fit);
+      var host=cv.closest('.pub');
+      if(host){host.addEventListener('pointerenter',function(){f.fast=true});host.addEventListener('pointerleave',function(){f.fast=false})}
+      F.push(f);fit();if(io)io.observe(cv);
+    });
+    document.addEventListener('visibilitychange',start);
+    subs.push(function(){F.forEach(function(f){if(f.w)paint(f)})});
+    start();
+  })();
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js"></script>
