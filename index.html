@@ -76,8 +76,9 @@ nav a.on::after{transform:scaleX(1)}
 
 /* Keep the portrait alongside the introduction and give the demo its own row. */
 .hero{
+  position:relative;
   display:grid;
-  grid-template-columns:minmax(0,1fr) clamp(200px,23vw,248px);
+  grid-template-columns:minmax(0,1fr) clamp(224px,26vw,280px);
   grid-template-areas:"name portrait" "bio portrait" "demo demo";
   column-gap:clamp(40px,6vw,80px);
   padding:56px 0 44px;
@@ -102,6 +103,9 @@ h1{margin:0;font:500 clamp(2.55rem,4.6vw,3.45rem)/1.06 var(--serif);letter-spaci
 .photo .fm{visibility:hidden;position:absolute;inset:0;width:100%;height:100%;border-radius:8px;pointer-events:none;background:var(--accent-soft);transition:opacity .8s ease}
 .photo[data-fm] .fm{visibility:visible}
 .photo.fm-done .fm{opacity:0}
+
+.sample-connector{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--accent);opacity:0}
+.hero:has(.fm-done) .sample-connector{opacity:.65}
 
 /* Full-width diagram beneath the introduction. */
 .fm-panel{grid-area:demo;display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2fr);align-items:center;gap:32px;margin-top:26px;padding:20px 24px;background:var(--accent-soft);border-radius:8px}
@@ -233,11 +237,12 @@ footer .top:hover{color:var(--fg)}
   .f-meta{margin-top:56px}
 }
 @media (max-width:700px){
-  .hero{grid-template-areas:"name portrait" "bio bio" "demo demo";grid-template-columns:minmax(0,1fr) clamp(86px,24vw,140px);align-items:center;gap:18px 12px;padding:28px 0}
+  .hero{grid-template-areas:"name portrait" "demo demo" "bio bio";grid-template-columns:minmax(0,1fr) clamp(96px,26vw,154px);align-items:center;gap:18px 12px;padding:28px 0}
   .hero-heading{align-self:center}
   h1{font-size:clamp(1.72rem,7.5vw,2.65rem)}
   .affiliation{margin-top:6px;font-size:13px}
   .hero-bio{margin:0}
+  .fm-heading{order:1}
   .fm-panel{grid-template-columns:1fr;gap:10px;margin:0;padding:16px}
   .pub{grid-template-columns:96px minmax(0,1fr);column-gap:16px}
   .pub>.pfig{width:96px;height:64px}
@@ -282,8 +287,8 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribu
     <p class="affiliation">New York University</p>
   </div>
   <div class="hero-bio">
-    <p>I am a senior at NYU (expected May 2027) studying Honors Mathematics and Computer Science. My research mainly focuses on generative modeling and representation learning.</p>
-    <p>I am currently a research intern in the <a href="https://huggingface.co/nyu-visionx">VISIONx</a> lab at NYU, led by <a href="https://www.sainingxie.com/">Prof. Saining Xie</a>. Previously, I was a visiting research intern at Rutgers University, supervised by <a href="https://www.ruixiangtang.net">Prof. Ruixiang Tang</a>, and a research student in the NYU <a href="https://math.nyu.edu/dynamic/undergrad/ba-cas/activities-research/summer-undergraduate-research-experience/">SURE</a> program, supervised by <a href="https://sites.google.com/view/wenzhengshi/home">Prof. Wenzheng Shi</a>.</p>
+    <p>I’m an NYU senior studying Honors Mathematics and Computer Science (expected May 2027). I work on generative modeling and representation learning.</p>
+    <p>I’m a research intern in the <a href="https://huggingface.co/nyu-visionx">VISIONx</a> lab with <a href="https://www.sainingxie.com/">Prof. Saining Xie</a>. Previously, I worked with <a href="https://www.ruixiangtang.net">Prof. Ruixiang Tang</a> at Rutgers and with <a href="https://sites.google.com/view/wenzhengshi/home">Prof. Wenzheng Shi</a> through NYU’s <a href="https://math.nyu.edu/dynamic/undergrad/ba-cas/activities-research/summer-undergraduate-research-experience/">SURE</a> program.</p>
     <p class="contact"><a href="mailto:gz2260@nyu.edu">Email</a><a href="assets/Guangxun_Zhang_CV.pdf?v=20261207">CV</a><a href="https://scholar.google.com/citations?user=SQeDg7EAAAAJ&amp;hl=en">Google Scholar</a></p>
   </div>
   <figure class="hero-fig">
@@ -300,6 +305,10 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribu
       <label class="fm-ctl"><span>Noise</span><input type="range" id="fm-t" disabled min="0" max="1000" value="0" aria-label="Flow matching time t, from Gaussian noise to the portrait"><span>Portrait</span></label>
     </div>
   </div>
+  <svg class="sample-connector" aria-hidden="true" focusable="false">
+    <defs><marker id="photo-arrowhead" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L7 4 L1 7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+    <path id="sample-arrow" fill="none" stroke="currentColor" stroke-width="1.25" marker-end="url(#photo-arrowhead)"/>
+  </svg>
 </header>
 
 <section id="news" class="reveal">
@@ -732,6 +741,15 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribu
       dx.globalAlpha=1;
     }
     var XC=[['r','('],['i','x'],['m','|'],['i','c'],['r',')']];
+    var arrow=document.getElementById('sample-arrow');
+    function connectPortrait(point){
+      var overlay=arrow.ownerSVGElement.getBoundingClientRect();
+      var plot=dc.getBoundingClientRect(),photo=ph.getBoundingClientRect();
+      var x=plot.left-overlay.left+point[0],y=plot.top-overlay.top+point[1];
+      var tipX=Math.max(photo.left-overlay.left+12,Math.min(photo.right-overlay.left-12,x-30));
+      var tipY=photo.bottom-overlay.top+3;
+      arrow.setAttribute('d','M '+(x-3)+' '+(y-5)+' Q '+tipX+' '+(y-34)+' '+tipX+' '+tipY);
+    }
     function drawDist(t){
       if(!dc||!dc.clientWidth)return;
       sizeDist();
@@ -761,6 +779,7 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribu
       });
       dx.fillStyle=fg;
       var a0=seeds[cur].x0,a1=seeds[cur].x1;
+      if(t===1)connectPortrait(a1);
       var px=a0[0]+(a1[0]-a0[0])*t,py=a0[1]+(a1[1]-a0[1])*t;
       dx.strokeStyle=fg;dx.globalAlpha=.45;dx.setLineDash([2,3]);dx.lineWidth=1;
       dx.beginPath();dx.moveTo(a0[0],a0[1]);dx.lineTo(px,py);dx.stroke();dx.setLineDash([]);dx.globalAlpha=1;
@@ -814,6 +833,7 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribu
     function redraw(){if(ready)drawDist(sl?sl.value/1000:1)}
     new MutationObserver(redraw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
     addEventListener('resize',redraw);
+    if(window.ResizeObserver)new ResizeObserver(redraw).observe(ph.closest('.hero'));
     function typeset(){
       [].forEach.call(document.querySelectorAll('.fm-panel .tex'),function(el){el.innerHTML=tex(el.dataset.tex)});
       capKey='';redraw();
