@@ -413,7 +413,10 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribu
 
   <article class="pub">
     <a class="pub-link" href="https://arxiv.org/abs/2609.33906" aria-labelledby="jive-title jive-link">
-      <span class="pub-art" data-motion="jive" aria-hidden="true" title="Adapted from Fig. 1 of JIVE, Zhang et al. (CC BY 4.0)">
+      <!-- Adapted from JIVE Fig. 1, Zhang et al. https://arxiv.org/html/2609.33906v1#S1.F1
+           Sample crops under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ -->
+      <span class="pub-art" data-motion="jive" data-source="assets/publications/jive-fig1.webp" aria-hidden="true"
+            title="JIVE steers a fixed-size perturbation toward directions where the endpoint Jacobian stretches it most. Samples from Fig. 1, Zhang et al. (CC BY 4.0).">
         <img class="pub-cover" src="assets/publications/jive.webp" alt="" width="720" height="480" loading="lazy">
       </span>
       <div>
@@ -426,7 +429,8 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribu
   </article>
   <article class="pub">
     <a class="pub-link" href="https://cvpr.thecvf.com/virtual/2026/poster/36747" aria-labelledby="smf-title smf-link">
-      <span class="pub-art" data-motion="flow" aria-hidden="true" title="Stable Mean Flow helps nearby samples stay close.">
+      <span class="pub-art" data-motion="flow" aria-hidden="true"
+            title="Both pairs start δ apart. The orange region shows excess separation. Stable Mean Flow penalizes this expansion during training.">
         <img class="pub-cover" src="assets/publications/stable-mean-flow.webp" alt="" width="720" height="480" loading="lazy">
       </span>
       <div>
@@ -454,7 +458,9 @@ try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribu
   </article>
   <article class="pub">
     <a class="pub-link" href="https://ieeexplore.ieee.org/document/11308540" aria-labelledby="idc-title idc-link">
-      <span class="pub-art" data-motion="pyramid" aria-hidden="true" title="Features at different scales are combined into one representation.">
+      <!-- Illustrative micrograph, cropped from https://commons.wikimedia.org/wiki/File:Histopathology_of_invasive_ductal_carcinoma,_intermediate_magnification.jpg -->
+      <span class="pub-art" data-motion="pyramid" data-source="assets/publications/idc-slide.webp" aria-hidden="true"
+            title="Three scales of the same tissue region come together in a feature pyramid. Illustrative H&amp;E micrograph by Mikael Häggström, M.D. (CC0).">
         <img class="pub-cover" src="assets/publications/idc.webp" alt="" width="720" height="480" loading="lazy">
       </span>
       <div>

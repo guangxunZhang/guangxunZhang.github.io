@@ -1,426 +1,466 @@
-// Animated schematics, with static covers for reduced motion and loading.
+// Small, looping explanations of the papers. Each poster is the first frame.
 (() => {
   if (!('IntersectionObserver' in window)) return;
-  const width = 720, height = 480, tau = 2 * Math.PI;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const samples = new Image();
-  function layer() {
+  const width = 720,
+    height = 480,
+    tau = 2 * Math.PI;
+  function layer(bg) {
     const c = document.createElement('canvas');
     c.width = width;
     c.height = height;
-    return c.getContext('2d');
+    const ctx = c.getContext('2d');
+    ctx.lineCap = ctx.lineJoin = 'round';
+    if (bg) {
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, width, height);
+    }
+    return ctx;
   }
-  function dot(ctx, x, y, radius, color) {
+  function ease(t) {
+    const u = Math.min(1, Math.max(0, t));
+    return u * u * (3 - 2 * u);
+  }
+  function stroke(ctx, color, weight, dash = []) {
+    ctx.lineWidth = weight;
+    ctx.strokeStyle = color;
+    ctx.setLineDash(dash);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  function fill(ctx, color) {
     ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, tau);
     ctx.fill();
   }
-  function line(ctx, x, y, u, v, color, weight) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = weight;
+  function path(ctx, f, from = 0, to = 1, n = 80) {
     ctx.beginPath();
-    ctx.moveTo(x,y);
-    ctx.lineTo(u,v);
-    ctx.stroke();
+    for (let i = 0; i <= n; i++) ctx.lineTo(...f(from + ((to - from) * i) / n));
   }
-  function arrow(ctx, x, y, u, v, color, weight) {
-    line(ctx, x, y, u, v, color, weight);
-    const angle = Math.atan2(v-y,u-x);
-    for (const sign of [-1, 1]) {
-      const a = angle + sign*.59;
-      line(ctx, u, v, u-16*Math.cos(a), v-16*Math.sin(a), color, weight);
-    }
+  function line(ctx, a, b, color, weight, dash) {
+    ctx.beginPath();
+    ctx.moveTo(...a);
+    ctx.lineTo(...b);
+    stroke(ctx, color, weight, dash);
   }
-  // Seed the stipple and trajectories so the still and loop have the same geometry.
-  let seed = 123;
-  function rand() {
-    seed = (Math.imul(1664525,seed) + 1013904223) >>> 0;
-    return seed / 4294967296;
+  function ellipse(ctx, x, y, a, b) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, a, b, 0, 0, tau);
   }
-  function normal() { return Math.sqrt(-2*Math.log(1-rand()))*Math.cos(tau*rand()); }
-  function paper(ctx, color) {
-    seed=123;
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, width, height);
-    for (let i=0; i<48000; i++) {
-      ctx.fillStyle = i%2 ? '#2505590b' : '#ffffff38';
-      ctx.fillRect(rand()*width, rand()*height, 1.6, 1.6);
-    }
-    ctx.lineCap = 'round';
+  function dot(ctx, pos, color, r = 9) {
+    ellipse(ctx, ...pos, r, r);
+    fill(ctx, color);
+    stroke(ctx, '#fff', 3);
+  }
+  function arrow(ctx, a, b, color, w = 4, s = 14) {
+    const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const [c, d] = [Math.cos(angle), Math.sin(angle)];
+    line(ctx, a, [b[0] - s * c * 0.6, b[1] - s * d * 0.6], color, w);
+    ctx.beginPath();
+    ctx.moveTo(...b);
+    ctx.lineTo(b[0] - s * c + s * d * 0.45, b[1] - s * d - s * c * 0.45);
+    ctx.lineTo(b[0] - s * c - s * d * 0.45, b[1] - s * d + s * c * 0.45);
+    fill(ctx, color);
+  }
+  function label(ctx, str, x, y, ink, size = 34, italic = true) {
+    ctx.font = (italic ? 'italic ' : '') + size + 'px Georgia,serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ink;
+    ctx.fillText(str, x, y);
   }
 
-  // Adapted from Zhang et al., JIVE, Fig. 1 (CC BY 4.0).
-  // https://arxiv.org/html/2609.33906v1#S1.F1 — original sample crops
-  // https://creativecommons.org/licenses/by/4.0/
-  function jive() {
-    const base = layer();
-    paper(base, '#eee1fc');
-    const purple = '#512598', orange = '#ec481a';
-    // Each endpoint stores its position and the source rectangle in Figure 1.
-    const ends = [
-      [424,86,1336,146,95], [605,106,1655,132,111],
-      [522,240,1428,265,148],
-      [421,394,1211,451,114], [602,371,1554,461,111]
-    ];
-    for (let i=0; i<9800; i++) {
-      const r=Math.sqrt(rand()), a=tau*rand();
-      const x=532+145*r*Math.cos(a)+normal()*17;
-      const y=240+209*r*Math.sin(a)+normal()*15;
-      base.fillStyle = '#6025aa57';
-      base.fillRect(x,y,2.7,2.7);
-    }
-    // A common noise seed reaches x_t. Dashed continuation = original endpoint.
-    const waist = 218;
-    for (let i=0; i<3000; i++) {
-      const x=87+normal()*32, y=240+normal()*40;
-      base.fillStyle='#6433a994';
-      base.fillRect(x,y,2.5,2.5);
-    }
-    for (let i=-18;i<=18;i++) {
-      base.beginPath();
-      base.moveTo(81,240+i*3);
-      base.bezierCurveTo(133,240+i*3,152,240,waist,240);
-      base.bezierCurveTo(295,240,424,240+i*10,534,240+i*10);
-      base.strokeStyle='#6433a936';
-      base.lineWidth=1.7;
-      base.stroke();
-    }
-    function path(i,u) {
-      const [x,y]=ends[i];
-      return [waist+(x-waist)*u,240+(y-240)*(.55*u+.45*u*u*(3-2*u))];
-    }
-    for (let i=0;i<ends.length;i++) {
-      base.setLineDash(i===2?[11,10]:[]);
-      base.beginPath();
-      for (let k=0;k<=50;k++) base.lineTo(...path(i,k/50));
-      base.strokeStyle=purple;
-      base.lineWidth=i===2?4:3;
-      base.stroke();
-    }
-    base.fillStyle=purple;
-    base.font='italic 48px Georgia,serif';
-    base.fillText('δv',174,129);
-    const dust=Array.from({length:330},()=>[rand(),normal()*4,rand()*2+1]);
-    return (ctx,t) => {
-      ctx.drawImage(base.canvas,0,0);
-      const pulse = .5-.5*Math.cos(tau*t*2);
-      for (const [start,offset,size] of dust) {
-        const u=(start+2*t)%1;
-        const x=80+460*u, k=(x-waist)/320;
-        dot(ctx,x,240+offset*(k<0?-k*3:k*k*9),size,'#63299dab');
-      }
-      // A small velocity perturbation along a leading right singular direction.
-      for (const sign of [-1,1]) {
-        arrow(ctx,waist,240,waist+sign*16,240+sign*(68+13*pulse),orange,6);
-      }
-      dot(ctx,waist,240,13,'#fff');
-      dot(ctx,waist,240,9,purple);
-      const q=(2*t)%1;
-      if (q<.32) {
-        dot(ctx,80+138*q/.32,240,10,orange);
-      }
-      ends.forEach(([x,y,sx,sy,side],i)=>{
-        const original = i===2;
-        const v=Math.max(0,Math.min(1,(q-.32)/.55));
-        const hit=Math.sin(v*Math.PI);
-        if (v>0 && v<1) {
-          dot(ctx,...path(i,v),6+5*hit,original?purple:orange);
-        }
-        const r=(original?65:54)+4*Math.exp(-(((q-.86)/.065)**2));
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(x-r,y-r,2*r,2*r,17);
-        ctx.clip();
-        ctx.drawImage(samples,sx,sy,side,side,x-r,y-r,2*r,2*r);
-        ctx.restore();
-        ctx.strokeStyle=original?purple:'#ffffff';
-        ctx.lineWidth=5;
-        ctx.stroke();
-      });
+  // JIVE, Fig. 1. The center dog is the original sample, the other two
+  // illustrate possible outcomes for opposite perturbations.
+  function jive(samples) {
+    const paper = layer('#f1ecfa');
+    const ink = '#503387',
+      deep = '#392362',
+      accent = '#bf5025';
+    const cx = 221,
+      cy = 240,
+      dx = 444,
+      r = 56,
+      a = 58,
+      b = 151;
+    // In singular vector coordinates the example Jacobian is diag(a/r, b/r).
+    // Every point on the little circle maps to a point on the ellipse.
+    const local = u => [cx + r * Math.cos(u), cy - r * Math.sin(u)];
+    const mapped = u => [dx + a * Math.cos(u), cy - b * Math.sin(u)];
+    const ray = (u, s) => {
+      const p = local(u),
+        q = mapped(u);
+      return [p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * (0.3 * s + 0.7 * ease(s))];
     };
-  }
-
-  // A visual metaphor for SMF's stability penalty. The highlighted pair
-  // travels together without drifting apart or collapsing into a single point.
-  function flow() {
-    const base=layer();
-    paper(base,'#e2f3fc');
-    const streams=[
-      {side:-1, ink:'#244ed2', core:'#102c99'},
-      {side: 1, ink:'#009e9f', core:'#00696e'}
-    ];
-    function path(u,side,offset=0) {
-      const middle=239+102*Math.cos(Math.PI*(1.36*u-.18))+10*Math.sin(tau*(2.1*u-.14));
-      const gap=76-44*u*u*(3-2*u);
-      const spread=16+57*(1-u)**3+16*Math.cos(tau*u-.4)**2;
-      return middle+side*gap+offset*spread;
+    const origin = 82;
+    const incoming = u => [origin + (cx - origin) * u, cy - 10 * Math.sin(Math.PI * u) ** 2];
+    // Density contours of the common starting distribution.
+    for (let i = 9; i > 0; i--) {
+      ellipse(paper, origin, cy, i * 5.8, i * 6.35);
+      fill(paper, '#6334ad13');
+      stroke(paper, '#5936994a', 1.45);
     }
-    for (const {side,ink} of streams) {
-      // Fine strands and loose pigment give each current a soft edge.
-      for (let i=0;i<120;i++) {
-        const offset=normal()*.68, phase=rand()*tau;
-        base.beginPath();
-        for (let k=0;k<=120;k++) {
-          const u=k/120;
-          base.lineTo(width*u,path(u,side,offset+.18*Math.sin(phase+tau*u)));
-        }
-        base.lineWidth=1+rand()*1.7;
-        base.strokeStyle=ink+'32';
-        base.stroke();
-      }
-      base.fillStyle=ink+'45';
-      for (let i=0;i<6600;i++) {
-        const u=rand(), size=.8+rand()*2;
-        base.fillRect(width*u,path(u,side,normal()*(.76+rand())),size,size);
-      }
+    path(paper, incoming);
+    stroke(paper, ink, 4);
+    dot(paper, incoming(0), deep, 9);
+    const rays = 12;
+    for (let i = -rays; i <= rays; i++) {
+      const angle = (Math.PI * i) / (2 * rays);
+      path(paper, u => ray(angle, u));
+      if (Math.abs(i) === rays) stroke(paper, ink + 'ad', 2.7);
+      else stroke(paper, ink + '50', 1.65);
     }
-    const flecks=Array.from({length:190},()=>[rand(),normal(),1+rand()*2.2]);
-    const period=width+44, wake=220;
-    return (ctx,t)=>{
-      ctx.drawImage(base.canvas,0,0);
-      const q=(2*t+.5)%1;
-      for (const {side,ink,core} of streams) {
-        // Let the lighter filaments ripple through the fixed ink.
-        ctx.strokeStyle='#ffffff58';
-        ctx.lineWidth=2;
-        ctx.beginPath();
-        for (let i=-5;i<=5;i++) {
-          for (let k=0;k<=80;k++) {
-            const u=k/80;
-            const offset=.24*i+.28*Math.sin(tau*(1.6*u-q)+i*.5);
-            const y=path(u,side,side*offset);
-            if (k===0) ctx.moveTo(0,y);
-            else ctx.lineTo(width*u,y);
-          }
-        }
-        ctx.stroke();
-        for (const [start,offset,r] of flecks) {
-          const u=(start+q+.04*Math.sin(tau*q+offset)+1)%1;
-          dot(ctx,width*u,path(u,side,side*offset),r,r<2.3?core+'99':'#ffffffc4');
-        }
-        // Let the previous pair's wakes clear the right edge as the loop restarts.
-        for (const x of [q*period-22,(q+1)*period-22]) {
-          if (x>width+wake) continue;
-          const y=path(x/width,side);
-          const tail=ctx.createLinearGradient(x-wake,0,x,0);
-          tail.addColorStop(0,ink+'00');
-          tail.addColorStop(1,core);
-          ctx.fillStyle=tail;
-          ctx.beginPath();
-          for (const sign of [-1,1]) {
-            for (let i=0;i<=36;i++) {
-              const v=sign<0?i/36:1-i/36;
-              const px=x-wake*(1-v);
-              ctx.lineTo(px,path(px/width,side)+sign*12*v*v);
-            }
-          }
-          ctx.fill();
-          dot(ctx,x,y,20,'#fff');
-          dot(ctx,x,y,15,core);
-        }
-      }
-    };
-  }
-
-  // IDC: synthetic feature maps and a tissue-inspired illustration.
-  function pyramid() {
-    const base=layer();
-    paper(base,'#f8e7ec');
-    const levels=[
-      {x:175,y:82,r:101,color:'#59309b'},
-      {x:175,y:205,r:126,color:'#aa2763'},
-      {x:175,y:354,r:149,color:'#d45138'}
+    ellipse(paper, dx, cy, a, b);
+    fill(paper, '#e0d3f7');
+    stroke(paper, ink + 'c7', 2.4);
+    ellipse(paper, cx, cy, r, r);
+    fill(paper, '#faf8ff');
+    stroke(paper, ink, 2.8);
+    for (const [x, rx, ry] of [
+      [cx, r, r],
+      [dx, a, b],
+    ]) {
+      line(paper, [x, cy - ry], [x, cy + ry], ink + 'af', 2, [5, 6]);
+      line(paper, [x - rx, cy], [x + rx, cy], ink + '70', 2, [5, 6]);
+    }
+    line(paper, [cx + r, cy], [dx - a, cy], ink, 2.4, [9, 10]);
+    label(paper, 'δv', cx, cy - r - 31, deep, 41);
+    label(paper, 'J', dx - 34, 60, deep, 40);
+    label(paper, 't', dx - 19, 66, deep, 26);
+    label(paper, 'δv', dx + 16, 60, deep, 40);
+    const dogs = [
+      [1336, 146, 95],
+      [1428, 265, 148],
+      [1554, 461, 111],
     ];
-    // The same spatial signal at three resolutions, with successively finer detail.
-    const size=160;
-    const bands=Array.from({length:3},(_,level)=> {
-      const n=6*(2**level);
-      const field=Array.from({length:(n+1)**2},()=>rand());
-      return (x,y)=>{
-        const u=n*x, v=n*y, i=Math.floor(u), j=Math.floor(v), k=j*(n+1)+i;
-        const a=u-i, b=v-j;
-        return (field[k]*(1-a)+field[k+1]*a)*(1-b)+(field[k+n+1]*(1-a)+field[k+n+2]*a)*b;
-      };
+    const edge = 555;
+    dogs.forEach(([sx, sy, size], i) => {
+      const y = cy + (i - 1) * b;
+      line(paper, [i === 1 ? dx + a : dx, y], [edge, y], ink + '9f', 2.5, i === 1 ? [7, 6] : []);
+      paper.save();
+      paper.beginPath();
+      paper.roundRect(edge, y - 63, 126, 126, 13);
+      paper.clip();
+      paper.drawImage(samples, sx, sy, size, size, edge, y - 63, 126, 126);
+      paper.restore();
+      stroke(paper, '#ffffff', 5);
     });
-    // Three frequency bands of the same synthetic feature field and its fusion.
-    const palettes=[
-      ['#291974','#7753c0','#c4a2fd','#fff2ff'],
-      ['#571059','#ba366f','#ff91b4','#fff0ec'],
-      ['#9d2347','#e35748','#ffa374','#fff1cd'],
-      ['#501b75','#b056a2','#f4a9c9','#ffe5ec']
-    ];
-    function texture(palette,level) {
-      const c=document.createElement('canvas');
-      c.width=c.height=size;
-      const tex=c.getContext('2d'), data=tex.createImageData(size,size);
-      const colors=palette.map(hex=>hex.slice(1).match(/../g).map(v=>parseInt(v,16)));
-      for(let j=0;j<size;j++)for(let i=0;i<size;i++) {
-        const x=i/size, y=j/size;
-        const coarse=bands[0](x,y);
-        const mid=.46*coarse+.54*bands[1](x,y);
-        const fine=.43*mid+.57*bands[2](x,y);
-        const v=[coarse,mid,fine,(coarse+mid+fine)/3][level];
-        const a=Math.max(0,Math.min(2.999,1.5+5.1*(v-.5)));
-        const index=(j*size+i)*4, lo=Math.floor(a);
-        for(let k=0;k<3;k++)
-          data.data[index+k]=colors[lo][k]*(1+lo-a)+colors[lo+1][k]*(a-lo);
-        data.data[index+3]=255;
+    return (ctx, t) => {
+      ctx.drawImage(paper.canvas, 0, 0);
+      const cycle = 2 * t + 0.69;
+      const phase = cycle % 1,
+        sign = Math.floor(cycle) % 2 === 0 ? 1 : -1;
+      // Each normalized power iteration of JᵀJ multiplies the slope by (b/a)².
+      // Continuous exponents interpolate three steps, keeping the radius fixed.
+      const iterations = 3 * ease((phase - 0.11) / 0.48);
+      const angle = sign * Math.atan(0.11 * (b / a) ** (2 * iterations));
+      const p = local(angle),
+        q = mapped(angle);
+      if (phase < 0.16) dot(ctx, incoming(phase / 0.16), deep, 9);
+      ctx.save();
+      for (let k = 0; k < rays; k++) {
+        const progress = (k * 0.618 + 2 * t) % 1;
+        // Fade the fine strokes before they reach the face of the ellipse.
+        const u = progress * 0.48;
+        const direction = ((2 * k + 1 - rays) * Math.PI) / (2 * rays);
+        ctx.globalAlpha = 0.56 * Math.sin(progress * Math.PI);
+        path(ctx, v => ray(direction, v), Math.max(0, u - 0.1), u, 8);
+        stroke(ctx, ink, 2.4);
       }
-      tex.putImageData(data,0,0);
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = ease((phase - 0.045) / 0.09) * ease((1 - phase) / 0.12);
+      path(ctx, s => ray(angle, s));
+      stroke(ctx, accent, 3.6);
+      arrow(ctx, [cx, cy], p, accent, 5.3, 16);
+      arrow(ctx, [dx, cy], q, accent, 5.3, 16);
+      const target = cy - sign * b;
+      const u = (phase - 0.32) / 0.41;
+      // Follow the perturbation first, then pick out the corresponding sample.
+      if (u > 0.5) {
+        ctx.save();
+        ctx.globalAlpha *= ease((u - 0.5) / 0.18);
+        line(ctx, q, [edge - 5, target], accent, 3);
+        ctx.globalAlpha *= ease((u - 0.72) / 0.19);
+        ctx.beginPath();
+        ctx.roundRect(edge - 4, target - 67, 134, 134, 16);
+        stroke(ctx, accent, 3.3);
+        ctx.restore();
+      }
+      if (u > 0 && u < 1) {
+        const position =
+          u < 0.69 ? ray(angle, u / 0.69) : [q[0] + ((edge - 8 - q[0]) * (u - 0.69)) / 0.31, target];
+        dot(ctx, position, accent, 9.5);
+      }
+      ctx.restore();
+      dot(ctx, [cx, cy], deep, 9);
+      dot(ctx, [dx, cy], deep, 9);
+    };
+  }
+
+  // Stable Mean Flow, Fig. 1 and Algorithm 1. Both examples start δ apart.
+  // The orange region marks expansion beyond δ, which incurs the squared
+  // hinge penalty. The lower example illustrates the training target.
+  function flow() {
+    const paper = layer('#e7f2fa');
+    const blue = '#204e94',
+      green = '#007673',
+      red = '#b04925';
+    const radius = 46, start = 1 / 12, finish = 0.95;
+
+    // Two illustrative paths, not sampled training data. Cubic interpolation
+    // keeps the turns continuous, even where the two paths bend in opposite directions.
+    function trajectory(points) {
+      return u => {
+        const position = u * (points.length - 1);
+        const i = Math.min(Math.floor(position), points.length - 2);
+        const t = position - i;
+        const a = points[i], b = points[i + 1];
+        const slopeA = (b - (points[i - 1] ?? a)) / 2;
+        const slopeB = ((points[i + 2] ?? b) - a) / 2;
+        return a + (b - a) * ease(t) + t * (1 - t) * ((1 - t) * slopeA - t * slopeB);
+      };
+    }
+    const meanRef = trajectory([
+      156, 150, 155, 176, 186, 143, 180, 189, 156, 170, 110, 135, 97,
+      139, 163, 184, 128, 135, 192, 158, 182, 166, 100, 140, 142,
+    ]);
+    const meanNeighbor = trajectory([
+      110, 104, 109, 130, 119, 95, 114, 94, 105, 42, 67, 50, 32,
+      69, 107, 98, 52, 76, 34, 45, 119, 80, 60, 37, 72,
+    ]);
+
+    function lane(stable) {
+      const ink = stable ? green : red;
+      const steps = stable ? 80 : 320;
+      const y = stable ? u => 397 - 26 * u + 1.75 * Math.sin(tau * u) : meanRef;
+      const ref = u => [u * width, y(u)];
+      const rim = (u, i) => [u * width, y(u) + i * radius];
+      const sample = stable
+        ? u => rim(u, -1 + 0.39 * ease((u - start) / (finish - start)))
+        : u => [u * width, meanNeighbor(u)];
+      function shadeToBoundary(edge, color) {
+        path(paper, edge, 0, 1, steps);
+        for (let i = steps; i >= 0; i--) paper.lineTo(...rim(i / steps, -1));
+        fill(paper, color);
+      }
+      shadeToBoundary(u => rim(u, 1), '#c9e3f6');
+      // The upper pair can move back inside the tube. Only shade excess separation.
+      if (!stable) shadeToBoundary(u => [width * u, Math.min(meanNeighbor(u), y(u) - radius)], '#f9daca');
+      for (let i = -8; i <= 8; i++) {
+        path(paper, u => rim(u, i / 8), 0, 1, steps);
+        if (Math.abs(i) === 8) stroke(paper, blue + '74', 2.4, [7, 7]);
+        else stroke(paper, blue + '2e', 1.5);
+      }
+      path(paper, ref, 0, 1, steps);
+      stroke(paper, blue, 5.2);
+      path(paper, sample, 0, 1, steps);
+      stroke(paper, ink, 5.2);
+      label(
+        paper,
+        stable ? 'Stable Mean Flow' : 'Mean Flow',
+        stable ? 184 : 132,
+        stable ? 290 : 67,
+        '#162e54',
+        35,
+        false
+      );
+      line(paper, ref(start), sample(start), blue, 2.8);
+      dot(paper, ref(start), blue, 8);
+      dot(paper, sample(start), ink, 8);
+      label(paper, 'δ', 34, y(start) - 13, blue, 35);
+      return (ctx, q) => {
+        // Synchronous sampling at the same horizontal position.
+        const u = start + (finish - start) * (0.73 * q + 0.27 * ease(q));
+        ctx.save();
+        for (let k = -5; k <= 5; k++) {
+          if (!k) continue;
+          const v = (q + 0.618 * (k + 5)) % 1;
+          ctx.globalAlpha = 0.7 * Math.sin(Math.PI * v);
+          path(ctx, z => rim(z, k / 8), Math.max(0, v - 0.085), v, 24);
+          stroke(ctx, '#fff', 2.1);
+        }
+        ctx.restore();
+        const [x, cy] = ref(u);
+        const p = sample(u);
+        ctx.save();
+        ctx.globalAlpha = ease(q / 0.05) * ease((1 - q) / 0.095);
+        if (cy - p[1] > radius) {
+          line(ctx, [x, cy - radius], p, red, 3.5, [5, 7]);
+          line(ctx, [x - 7, cy - radius], [x + 7, cy - radius], red, 3);
+        }
+        line(ctx, [x, cy], [x, Math.max(p[1], cy - radius)], blue, 3);
+        for (const [f, inkColor] of [
+          [sample, ink],
+          [ref, blue],
+        ]) {
+          path(ctx, f, Math.max(start, u - 0.049), u, 16);
+          stroke(ctx, inkColor, 6.4);
+        }
+        dot(ctx, [x, cy], blue, 11.5);
+        dot(ctx, p, ink, 11.5);
+        ctx.restore();
+      };
+    }
+    const top = lane(false),
+      bottom = lane(true);
+    return (ctx, t) => {
+      ctx.drawImage(paper.canvas, 0, 0);
+      const q = (2 * t + 0.745) % 1;
+      top(ctx, q);
+      bottom(ctx, q);
+    };
+  }
+
+  // Schematic feature pyramid. Both sides use nested crops from one CC0
+  // micrograph. The tinted maps illustrate scale, not measured activations.
+  function pyramid(slide) {
+    const paper = layer('#f8edef'),
+      colors = ['#53338c', '#9a2b64', '#b34737'];
+    const left = [
+        [161, 76, 94],
+        [161, 206, 113],
+        [161, 372, 136],
+      ],
+      x = 518,
+      y = 240,
+      size = 163;
+    const crop = [0.25, 0.5, 1].map(f => slide.naturalWidth * f);
+    const center = slide.naturalWidth / 2;
+    function tile(ctx, x, y, w, source, color) {
+      const h = w * 0.55;
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.lineTo(x - w, y + 9);
+      ctx.lineTo(x, y + h + 9);
+      ctx.lineTo(x + w, y + 9);
+      ctx.lineTo(x + w, y);
+      ctx.lineTo(x, y + h);
+      ctx.closePath();
+      fill(ctx, color);
+      ctx.save();
+      ctx.transform(w / 2, -h / 2, w / 2, h / 2, x - w, y);
+      ctx.drawImage(source, 0, 0, 2, 2);
+      ctx.restore();
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.lineTo(x, y - h);
+      ctx.lineTo(x + w, y);
+      ctx.lineTo(x, y + h);
+      ctx.closePath();
+      stroke(ctx, '#fffcfa', 4);
+    }
+    function patch(i, tint) {
+      const side = crop[i],
+        c = document.createElement('canvas');
+      const res = tint ? [14, 33, 84][i] : 256;
+      c.width = c.height = res;
+      const v = c.getContext('2d');
+      v.imageSmoothingQuality = 'high';
+      v.drawImage(slide, center - side / 2, center - side / 2, side, side, 0, 0, res, res);
+      if (tint) {
+        v.globalCompositeOperation = 'color';
+        v.fillStyle = ['#473680', '#9d2856', '#a64225'][i];
+        v.fillRect(0, 0, res, res);
+        v.globalCompositeOperation = 'overlay';
+        v.globalAlpha = 0.4;
+        v.drawImage(c, 0, 0);
+        v.globalCompositeOperation = 'multiply';
+        v.globalAlpha = 0.42;
+        v.fillStyle = ['#9f91c3', '#ea9aae', '#ffbc91'][i];
+        v.fillRect(0, 0, res, res);
+      }
       return c;
     }
-    const maps=palettes.map(texture);
-    // Draw the nuclei in screen space to keep them legible on the tilted tile.
-    function cells(r,h) {
-      const nuclei=[];
-      for (let i=0;i<600;i++) {
-        const x=(2*rand()-1)*r, y=(2*rand()-1)*h, a=5+rand()*6;
-        if (Math.abs(x)/r+Math.abs(y)/h>1.12) continue;
-        if (nuclei.some(n=>Math.hypot(x-n.x,y-n.y)<.94*(a+n.a))) continue;
-        nuclei.push({x,y,a});
-      }
-      for (const {x,y,a} of nuclei) {
-        base.save();
-        base.translate(x,y);
-        base.rotate(rand()*Math.PI);
-        base.scale(1,.62+rand()*.36);
-        dot(base,0,0,a+3,'#ffe1f374');
-        const stain=base.createRadialGradient(-a*.3,0,0,0,0,a);
-        stain.addColorStop(0,rand()<.5?'#290b52':'#853d9c');
-        stain.addColorStop(.78,rand()<.7?'#50116f':'#782e89');
-        stain.addColorStop(1,'#8e398dbc');
-        dot(base,0,0,a,stain);
-        for (let j=0;j<6;j++) {
-          dot(base,(rand()-.5)*a,(rand()-.5)*a,1+rand(),j%2?'#f5b4f14d':'#2f095786');
-        }
-        base.restore();
-      }
+    const views = crop.map((_, i) => patch(i, false));
+    function wire(i, u, d) {
+      const [xx, yy, w] = left[i],
+        start = xx + w,
+        a = 1 - u;
+      const end = x - size + 1;
+      return [
+        a ** 3 * start + 3 * a * a * u * (start + 51) + 3 * a * u * u * (end - 34) + u ** 3 * end,
+        yy + (y + (i - 1) * d - yy) * ease(u),
+      ];
     }
-    function plane(x,y,r,index) {
-      base.save();
-      base.translate(x,y);
-      const h=.46*r;
-      base.beginPath();
-      base.moveTo(-r,0);base.lineTo(0,h);base.lineTo(r,0);
-      base.lineTo(r,9);base.lineTo(0,h+9);base.lineTo(-r,9);
-      base.fillStyle=palettes[index][0];
-      base.fill();
-      base.save();
-      base.transform(r,h,-r,h,0,0);
-      base.drawImage(maps[index],-.5,-.5,1,1);
-      base.restore();
-      if (index===3) {
-        base.save();
-        base.beginPath();
-        base.moveTo(-r,0);base.lineTo(0,h);base.lineTo(r,0);base.lineTo(0,-h);
-        base.clip();
-        cells(r,h);
-        base.restore();
-      }
-      base.transform(r,h,-r,h,0,0);
-      base.lineWidth=4/r;
-      base.strokeStyle='#fffaf7';
-      base.strokeRect(-.5,-.5,1,1);
-      base.restore();
-    }
-    const targetX=401,targetY=228;
-    // Cubic connectors share a tangent where the features merge.
-    function path(level,t){
-      const s=1-t, start=level.x+level.r;
-      return [start*s**3+3*(start+70)*t*s*s+3*(targetX-65)*t*t*s+targetX*t**3,
-        level.y+(targetY-level.y)*t*t*(3-2*t)];
-    }
-    levels.forEach((l,i)=>{
-      plane(l.x,l.y,l.r,i);
-      base.beginPath();
-      for(let j=0;j<=30;j++)base.lineTo(...path(l,j/30));
-      base.lineWidth=5;
-      base.strokeStyle=l.color;
-      base.stroke();
-    });
-    const radius=145, center=targetX+radius;
-    plane(center,targetY,radius,3);
-    const sweep=base.createLinearGradient(-65,0,65,0);
-    sweep.addColorStop(0,'#ffecff00');
-    sweep.addColorStop(.5,'#ffecff73');
-    sweep.addColorStop(1,'#ffecff00');
-    return (ctx,t)=>{
-      ctx.drawImage(base.canvas,0,0);
-      const phase=t*2%1;
-      if(phase<.62) {
-        for(const l of levels) {
-          const [x,y]=path(l,phase/.62);
-          dot(ctx,x,y,15,'#fff');
-          dot(ctx,x,y,10,l.color);
-        }
-      } else {
-        // The three signals arrive together and light up the fused map.
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(targetX,targetY);ctx.lineTo(center,targetY-radius*.46);
-        ctx.lineTo(center+radius,targetY);ctx.lineTo(center,targetY+radius*.46);
-        ctx.closePath();
-        ctx.clip();
-        ctx.translate(targetX-65+(2*radius+130)*(phase-.62)/.38,0);
-        ctx.fillStyle=sweep;
-        ctx.fillRect(-65,0,130,height);
-        ctx.restore();
+    left.forEach(([xx, yy, w], i) => tile(paper, xx, yy, w, patch(i, true), colors[i]));
+    return (ctx, t) => {
+      ctx.drawImage(paper.canvas, 0, 0);
+      const q = (t * 2 + 0.34) % 1;
+      // The three scales line up as the signals reach the output.
+      const d = 12 + 49 * (1 - ease((q - 0.46) / 0.28) + ease((q - 0.8) / 0.2));
+      for (let i = 2; i >= 0; i--) {
+        path(ctx, u => wire(i, u, d));
+        stroke(ctx, colors[i], 3.3);
+        tile(ctx, x, y + (i - 1) * d, size, views[i], colors[i]);
+        if (q < 0.67) dot(ctx, wire(i, q / 0.67, d), colors[i], 10);
       }
     };
   }
 
-  const drawings={jive,flow,pyramid};
+  const drawings = { jive, flow, pyramid };
+  const duration = 7500;
   const scenes = new Map();
-  let frame=0, last=0;
+  let frame = 0,
+    last = 0;
+
   function tick(now) {
-    frame=requestAnimationFrame(tick);
-    if (now-last < 1000/32) return;
-    const delta=last?Math.min(80,now-last):0;
-    last=now;
-    scenes.forEach(scene=>{
+    frame = requestAnimationFrame(tick);
+    if (now - last < 1000 / 32) return;
+    const delta = last ? Math.min(80, now - last) : 0;
+    last = now;
+    scenes.forEach(scene => {
       if (!scene.visible || !scene.paint) return;
-      scene.time=(scene.time+delta)%6000;
-      scene.paint(scene.ctx,scene.time/6000);
+      scene.time = (scene.time + delta) % duration;
+      scene.paint(scene.ctx, scene.time / duration);
     });
   }
-  function update(){
-    let active=false;
-    scenes.forEach((scene,host)=>{
-      const run=scene.visible && !document.hidden && !reduced.matches;
+
+  async function load(scene, host) {
+    scene.loading = true;
+    let source;
+    if (host.dataset.source) {
+      source = new Image();
+      source.src = host.dataset.source;
+      try {
+        await source.decode();
+      } catch {
+        return; // The static poster remains available.
+      }
+    }
+    scene.ctx = layer();
+    scene.paint = drawings[host.dataset.motion](source);
+    scene.paint(scene.ctx, 0);
+    host.append(scene.ctx.canvas);
+  }
+
+  function update() {
+    let active = false;
+    scenes.forEach((scene, host) => {
+      const run = scene.visible && !document.hidden && !reduced.matches;
       if (scene.video) {
         if (!run) scene.video.pause();
-        else if (scene.video.paused) scene.video.play().catch(()=>{});
+        else if (scene.video.paused) scene.video.play().catch(() => {});
       } else if (run) {
-        if (!scene.ctx) {
-          if (host.dataset.motion==='jive') {
-            if (!samples.src) samples.src='assets/publications/jive-fig1.webp';
-            if (!samples.naturalWidth) return;
-          }
-          scene.ctx=layer();
-          scene.paint=drawings[host.dataset.motion]();
-          host.append(scene.ctx.canvas);
-        }
-        active=true;
+        if (scene.paint) active = true;
+        else if (!scene.loading) load(scene, host).then(update);
       }
     });
-    if(active && !frame){
-      last=0;
-      frame=requestAnimationFrame(tick);
-    }else if(!active && frame){
+    if (active && !frame) {
+      last = 0;
+      frame = requestAnimationFrame(tick);
+    } else if (!active && frame) {
       cancelAnimationFrame(frame);
-      frame=0;
+      frame = 0;
     }
   }
-  const observer=new IntersectionObserver(entries=>{
-    entries.forEach(e=>scenes.get(e.target).visible=e.isIntersecting);
+
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => (scenes.get(e.target).visible = e.isIntersecting));
     update();
   });
-  document.querySelectorAll('.pub-art').forEach(host=>{
-    scenes.set(host,{video:host.querySelector('video'),visible:false,time:0});
+  document.querySelectorAll('.pub-art').forEach(host => {
+    scenes.set(host, { video: host.querySelector('video'), visible: false, time: 0 });
     observer.observe(host);
   });
-  samples.onload=update;
-  reduced.addEventListener('change',update);
-  document.addEventListener('visibilitychange',update);
+  reduced.addEventListener('change', update);
+  document.addEventListener('visibilitychange', update);
 })();
