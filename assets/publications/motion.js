@@ -1,4 +1,4 @@
-// Small, looping explanations of the papers. Each poster is the first frame.
+// Small, looping explanations of the papers. Static posters double as reduced-motion views.
 (() => {
   if (!('IntersectionObserver' in window)) return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -196,18 +196,16 @@
     };
   }
 
-  // Stable Mean Flow, Fig. 1 and Algorithm 1. Both examples start δ apart.
-  // The orange region marks expansion beyond δ, which incurs the squared
-  // hinge penalty. The lower example illustrates the training target.
+  // The same pair of nearby inputs is evaluated once by each model.
+  // Draw the trajectories first, then reveal both predictions in a single frame.
   function flow() {
     const paper = layer('#e7f2fa');
-    const blue = '#204e94',
-      green = '#007673',
-      red = '#b04925';
-    const radius = 46, start = 1 / 12, finish = 0.95;
+    const trajectories = layer();
+    const prediction = layer();
+    const navy = '#162e54', blue = '#204e94', green = '#007673', red = '#b04925';
+    const left = 58, right = 652, delta = 28;
+    const samples = [];
 
-    // Two illustrative paths, not sampled training data. Cubic interpolation
-    // keeps the turns continuous, even where the two paths bend in opposite directions.
     function trajectory(points) {
       return u => {
         const position = u * (points.length - 1);
@@ -219,94 +217,93 @@
         return a + (b - a) * ease(t) + t * (1 - t) * ((1 - t) * slopeA - t * slopeB);
       };
     }
-    const meanRef = trajectory([
-      156, 150, 155, 176, 186, 143, 180, 189, 156, 170, 110, 135, 97,
-      139, 163, 184, 128, 135, 192, 158, 182, 166, 100, 140, 142,
-    ]);
-    const meanNeighbor = trajectory([
-      110, 104, 109, 130, 119, 95, 114, 94, 105, 42, 67, 50, 32,
-      69, 107, 98, 52, 76, 34, 45, 119, 80, 60, 37, 72,
-    ]);
 
-    function lane(stable) {
-      const ink = stable ? green : red;
-      const steps = stable ? 80 : 320;
-      const y = stable ? u => 397 - 26 * u + 1.75 * Math.sin(tau * u) : meanRef;
-      const ref = u => [u * width, y(u)];
-      const rim = (u, i) => [u * width, y(u) + i * radius];
-      const sample = stable
-        ? u => rim(u, -1 + 0.39 * ease((u - start) / (finish - start)))
-        : u => [u * width, meanNeighbor(u)];
-      function shadeToBoundary(edge, color) {
-        path(paper, edge, 0, 1, steps);
-        for (let i = steps; i >= 0; i--) paper.lineTo(...rim(i / steps, -1));
-        fill(paper, color);
+    function lane(title, titleY, color, ref, neighbor) {
+      paper.font = '36px Georgia,serif';
+      paper.textAlign = 'left';
+      paper.fillStyle = navy;
+      paper.fillText(title, 36, titleY);
+      const x = u => left + (right - left) * u;
+      const rim = (u, offset) => [x(u), ref(u) + delta * offset];
+      const steps = 320;
+      function shadeToBoundary(edge, tint) {
+        path(trajectories, edge, 0, 1, steps);
+        for (let i = steps; i >= 0; i--) trajectories.lineTo(...rim(i / steps, -1));
+        fill(trajectories, tint);
       }
-      shadeToBoundary(u => rim(u, 1), '#c9e3f6');
-      // The upper pair can move back inside the tube. Only shade excess separation.
-      if (!stable) shadeToBoundary(u => [width * u, Math.min(meanNeighbor(u), y(u) - radius)], '#f9daca');
-      for (let i = -8; i <= 8; i++) {
-        path(paper, u => rim(u, i / 8), 0, 1, steps);
-        if (Math.abs(i) === 8) stroke(paper, blue + '74', 2.4, [7, 7]);
-        else stroke(paper, blue + '2e', 1.5);
+      shadeToBoundary(u => rim(u, 1), '#cce5f7');
+      // Only the part beyond the initial separation is excess expansion.
+      shadeToBoundary(u => [x(u), Math.min(neighbor(u), ref(u) - delta)], '#f9dbcc');
+      for (let i = -5; i <= 5; i++) {
+        path(trajectories, u => rim(u, i / 5), 0, 1, steps);
+        if (Math.abs(i) === 5) stroke(trajectories, blue + '62', 2, [6, 7]);
+        else stroke(trajectories, blue + '31', 1.5);
       }
-      path(paper, ref, 0, 1, steps);
-      stroke(paper, blue, 5.2);
-      path(paper, sample, 0, 1, steps);
-      stroke(paper, ink, 5.2);
-      label(
-        paper,
-        stable ? 'Stable Mean Flow' : 'Mean Flow',
-        stable ? 184 : 132,
-        stable ? 290 : 67,
-        '#162e54',
-        35,
-        false
-      );
-      line(paper, ref(start), sample(start), blue, 2.8);
-      dot(paper, ref(start), blue, 8);
-      dot(paper, sample(start), ink, 8);
-      label(paper, 'δ', 34, y(start) - 13, blue, 35);
-      return (ctx, q) => {
-        // Synchronous sampling at the same horizontal position.
-        const u = start + (finish - start) * (0.73 * q + 0.27 * ease(q));
-        ctx.save();
-        for (let k = -5; k <= 5; k++) {
-          if (!k) continue;
-          const v = (q + 0.618 * (k + 5)) % 1;
-          ctx.globalAlpha = 0.7 * Math.sin(Math.PI * v);
-          path(ctx, z => rim(z, k / 8), Math.max(0, v - 0.085), v, 24);
-          stroke(ctx, '#fff', 2.1);
-        }
-        ctx.restore();
-        const [x, cy] = ref(u);
-        const p = sample(u);
-        ctx.save();
-        ctx.globalAlpha = ease(q / 0.05) * ease((1 - q) / 0.095);
-        if (cy - p[1] > radius) {
-          line(ctx, [x, cy - radius], p, red, 3.5, [5, 7]);
-          line(ctx, [x - 7, cy - radius], [x + 7, cy - radius], red, 3);
-        }
-        line(ctx, [x, cy], [x, Math.max(p[1], cy - radius)], blue, 3);
-        for (const [f, inkColor] of [
-          [sample, ink],
-          [ref, blue],
-        ]) {
-          path(ctx, f, Math.max(start, u - 0.049), u, 16);
-          stroke(ctx, inkColor, 6.4);
-        }
-        dot(ctx, [x, cy], blue, 11.5);
-        dot(ctx, p, ink, 11.5);
-        ctx.restore();
-      };
+      line(paper, [left, ref(0)], [left, neighbor(0)], navy, 2.5);
+      label(paper, 'δ', 29, ref(0) - delta / 2 + 10, navy, 33);
+      const bracket = right + 28;
+      line(prediction, [bracket, ref(1)], [bracket, neighbor(1)], color, 2.8);
+      for (const [curve, ink] of [[ref, blue], [neighbor, color]]) {
+        path(trajectories, u => [x(u), curve(u)], 0, 1, steps);
+        stroke(trajectories, ink + 'a0', 3.6);
+        const start = [left, curve(0)], end = [right, curve(1)];
+        samples.push({start, end, ink});
+        // Stop just short of the output dot so the arrowhead remains distinct.
+        const tip = [right - 17, end[1] - 17 * (end[1] - start[1]) / (right - left)];
+        arrow(prediction, start, tip, '#ffffffdf', 9, 26);
+        arrow(prediction, start, tip, ink, 5, 21);
+        line(prediction, [bracket - 6, end[1]], [bracket + 6, end[1]], color, 2.8);
+        dot(prediction, end, ink, 11);
+      }
     }
-    const top = lane(false),
-      bottom = lane(true);
+
+    lane(
+      'Mean Flow', 54, red,
+      trajectory([156, 158, 182, 135, 207, 172, 182, 113, 154, 214, 175, 198,
+        126, 105, 196, 155, 211, 202, 86, 124, 191, 164, 216, 158, 229]),
+      trajectory([128, 130, 151, 102, 169, 122, 136, 82, 106, 128, 52, 97,
+        68, 29, 139, 81, 115, 63, 32, 79, 56, 118, 41, 65, 28])
+    );
+    const stable = u => 375 - 22 * u + 3 * Math.sin(tau * u);
+    lane('Stable Mean Flow', 303, green, stable, u => stable(u) - delta + 4 * ease(u));
+
+    line(paper, [left, 441], [285, 441], navy, 2.5);
+    label(paper, '1 step', 355, 451, navy, 34, false);
+    arrow(paper, [425, 441], [right, 441], navy, 2.5, 16);
+
     return (ctx, t) => {
       ctx.drawImage(paper.canvas, 0, 0);
-      const q = (2 * t + 0.745) % 1;
-      top(ctx, q);
-      bottom(ctx, q);
+      const phase = (2 * t) % 1;
+      const drawn = 0.4, jump = 0.54;
+      const progress = ease(phase / drawn);
+      const revealWidth = left + (right - left + 2) * progress;
+      const opacity = ease((1 - phase) / 0.09);
+      ctx.save();
+      ctx.globalAlpha = opacity;
+      ctx.drawImage(trajectories.canvas, 0, 0, revealWidth, height, 0, 0, revealWidth, height);
+      ctx.restore();
+
+      const landed = phase >= jump;
+      const pulse = landed ? 1 - ease((phase - jump) / 0.18) : ease((phase - drawn) / (jump - drawn));
+      if (pulse > 0) {
+        const radius = 13 + 14 * (1 - pulse);
+        ctx.save();
+        ctx.globalAlpha = 0.8 * pulse;
+        for (const {start, end, ink} of samples) {
+          const point = landed ? end : start;
+          ellipse(ctx, ...point, radius, radius);
+          stroke(ctx, ink, 3.5);
+        }
+        ctx.restore();
+      }
+      // Reveal all arrows and outputs in one frame. Fade only on loop reset.
+      if (landed) {
+        ctx.save();
+        ctx.globalAlpha = opacity;
+        ctx.drawImage(prediction.canvas, 0, 0);
+        ctx.restore();
+      }
+      for (const {start, ink} of samples) dot(ctx, start, ink, landed ? 11 - 3 * opacity : 11);
     };
   }
 
