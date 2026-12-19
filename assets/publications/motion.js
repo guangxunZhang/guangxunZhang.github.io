@@ -237,13 +237,13 @@
       ctx.globalAlpha = 1;
       math(ctx, 'x', '0', N[0] - 4, N[1] + 33, c.text);
 
-      const toX = ease((t - 0.02) / 0.08),
-        toE = ease((t - 0.24) / 0.08);
+      const toX = ease((t - 0.017) / 0.068),
+        toE = ease((t - 0.2) / 0.068);
 
       // The cone sweeps forward from the perturbation sphere and opens with the
       // endpoint volume, whose slowly turning grid lets it read as a solid.
-      const cone = ease((t - 0.42) / 0.08),
-        volume = ease((t - 0.44) / 0.12),
+      const cone = ease((t - 0.36) / 0.07),
+        volume = ease((t - 0.37) / 0.1),
         s = 0.55 + 0.45 * volume;
       faded(ctx, cone > 0 ? out : 0, () => {
         ctx.beginPath();
@@ -258,7 +258,7 @@
         line(ctx, U0, on(128, s), soft, 1.5);
         line(ctx, L0, on(232, s), soft, 1.5);
       });
-      faded(ctx, ease((t - 0.44) / 0.05) * out, () => {
+      faded(ctx, ease((t - 0.37) / 0.045) * out, () => {
         const grid = tint(c.ink, 0.3);
         ellipse(ctx, ...E, A * s, B * s);
         fill(ctx, c.volume);
@@ -284,8 +284,20 @@
         }
       });
 
+      // Perturbed samples leave x_t one after another and travel out to the
+      // boundary of the endpoint volume. Each image appears only once its sample lands.
+      const flights = rays.map((ray, j) => {
+        const leave = 0.47 + 0.032 * j;
+        return { ray, go: ease((t - leave) / 0.07), landed: (t - leave - 0.07) / 0.05 };
+      });
+      for (const { ray, go, landed } of flights)
+        faded(ctx, go > 0 && landed < 1 ? out * (1 - ease(landed)) : 0, () => {
+          path(ctx, ray, 0, go, 40);
+          stroke(ctx, c.ink, 2, [6, 6]);
+        });
+
       // Samples keep streaming through the cone once everything is in place.
-      const steady = show(0.72);
+      const steady = show(0.75);
       if (steady > 0)
         rays.forEach((ray, j) => {
           const u = (4 * t + 0.37 * j) % 1;
@@ -296,7 +308,7 @@
         });
 
       // Local perturbation space at x_t.
-      const grown = ease((t - 0.1) / 0.045);
+      const grown = ease((t - 0.085) / 0.038);
       faded(ctx, grown * out, () => {
         const s = r * (0.5 + 0.5 * grown);
         const shade = ctx.createRadialGradient(X[0], X[1] + 7, 0, ...X, s);
@@ -311,38 +323,36 @@
         stroke(ctx, soft, 1.2);
       });
       axes.forEach(([tip, x, y], i) => {
-        const reach = ease((t - 0.14 - 0.027 * i) / 0.04);
+        const reach = ease((t - 0.118 - 0.023 * i) / 0.034);
         faded(ctx, reach * out, () => {
           arrow(ctx, X, mix(X, tip, reach), c.ink, 1.9, 9);
           math(ctx, 'v', String(i + 1), x, y, c.text, 23);
         });
       });
-      faded(ctx, show(0.1), () => math(ctx, 'x', 't', X[0] - 2, X[1] + r + 34, c.text));
-      faded(ctx, show(0.2), () => {
+      faded(ctx, show(0.085), () => math(ctx, 'x', 't', X[0] - 2, X[1] + r + 34, c.text));
+      faded(ctx, show(0.17), () => {
         words(ctx, 'Local perturbation', 306, 50, c.text);
         words(ctx, 'space', 306, 78, c.text);
         arrow(ctx, [320, 90], [X[0] + r * Math.cos(35 * deg) + 3, X[1] - r * Math.sin(35 * deg) - 3], c.ink, 1.5, 9);
       });
-      faded(ctx, show(0.56), () => {
+      faded(ctx, show(0.72), () => {
         words(ctx, 'Maximal endpoint volume', 566, 50, c.text);
         const [x, y] = on(80);
         arrow(ctx, [566, 62], [x + 1, y - 4], c.ink, 1.5, 9);
       });
 
       // x_1 and the image it decodes to.
-      faded(ctx, show(0.315, 0.03), () => {
+      faded(ctx, show(0.266, 0.025), () => {
         line(ctx, X1, [home[0] - 50, X1[1] - 5], c.ink, 1.8);
         point(ctx, c, X1, 5);
         math(ctx, 'x', '1', X1[0] - 5, X1[1] - 12, c.text, 24);
       });
-      // The other endpoints spread out from the original one.
-      for (let k = 1; k < cards.length; k++) {
-        const u = (t - 0.52 - 0.025 * (k - 1)) / 0.08;
-        if (u <= 0) continue;
-        card(ctx, c, k, mix(home, [E[0] + cards[k][3], E[1] + cards[k][4]], pop(u)), 0.6 + 0.4 * ease(u), ease(u * 2.5) * out);
-      }
-      card(ctx, c, 0, home, 0.7 + 0.3 * pop((t - 0.33) / 0.055), ease((t - 0.33) / 0.03) * out);
-      faded(ctx, show(0.375), () => {
+      card(ctx, c, 0, home, 0.7 + 0.3 * pop((t - 0.28) / 0.047), ease((t - 0.28) / 0.025) * out);
+      flights.forEach(({ ray, go, landed }, j) => {
+        if (go > 0 && go < 1) point(ctx, c, ray(go), 5.5);
+        if (landed > 0) card(ctx, c, j + 1, ray(1), 0.7 + 0.3 * pop(landed), ease(landed * 2) * out);
+      });
+      faded(ctx, show(0.317), () => {
         const y = home[1] + cards[0][5] / 2 + 5;
         ctx.beginPath();
         ctx.roundRect(home[0] - 77, y, 154, 24, 7);
@@ -357,7 +367,7 @@
     };
   }
   jive.scale = 2;
-  jive.span = 11000;
+  jive.span = 13000;
 
   // The same pair of nearby inputs is evaluated once by each model.
   // Draw the trajectories first, then reveal both predictions in a single frame.
