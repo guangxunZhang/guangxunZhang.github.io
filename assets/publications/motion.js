@@ -71,73 +71,78 @@
     ctx.fillText(str, x, y);
   }
 
-  // JIVE in three beats. A sample flows from noise to an image. A random nudge at
-  // an early point barely moves the endpoint. Nudges of the same size along the
-  // leading singular directions of the endpoint Jacobian fan out into new images.
-  // The crops come from Fig. 1 of the paper, the centre one is the original sample.
+  // JIVE, laid out after Fig. 1 of the paper and built up in the order it reads.
+  // A sample leaves Gaussian noise. At an early point x_t a small perturbation is
+  // drawn from the leading singular directions v1..v3 of the endpoint Jacobian.
+  // The perturbed samples fill a much larger volume around the original endpoint.
+  // The image crops come from that figure.
   function jive(samples) {
     const themes = {
       light: {
-        bg: '#f3effa', ink: '#241a3d', muted: '#6d6780', blue: '#235ba8', violet: '#57068c',
-        warm: '#c2551f', grey: '#8a8794', frame: '#ffffff', shadow: 'rgba(52,28,96,.24)',
+        bg: '#f3f1f9', ink: '#34588c', text: '#2b4876', volume: '#bccbe1', tag: '#e7edf6',
+        frame: '#ffffff', shadow: 'rgba(34,54,96,.28)',
       },
       dark: {
-        bg: '#1a1821', ink: '#eceaf3', muted: '#a3a0ae', blue: '#74bdf7', violet: '#b8a3dc',
-        warm: '#f0a06a', grey: '#8f8c9a', frame: '#3b3847', shadow: 'rgba(0,0,0,.55)',
+        bg: '#181a22', ink: '#8fb2e2', text: '#c5d5ee', volume: '#2a3a57', tag: '#222b3d',
+        frame: '#55617a', shadow: 'rgba(0,0,0,.55)',
       },
     };
+    const serif = 'Newsreader,Georgia,serif';
+    const deg = Math.PI / 180;
     const tint = (hex, o) => hex + Math.round(255 * o).toString(16).padStart(2, '0');
-    const within = (t, from, to, fade = 0.025) => ease((t - from) / fade) * ease((to - t) / fade);
-    const N = [84, 240],
-      X = [236, 240],
-      r = 44,
-      reach = [400, 212],
-      size = 94;
-    const crops = [
-      [1336, 146, 95],
-      [1654, 132, 113],
-      [1428, 265, 148],
-      [1554, 461, 111],
-      [1170, 252, 98],
+    const N = [92, 232],
+      R = 68,
+      X = [258, 232],
+      r = 37,
+      E = [520, 232],
+      A = 160,
+      B = 124;
+    // Source square in the figure, then offset from the ellipsoid centre and drawn size.
+    const cards = [
+      [1428, 265, 148, 4, -6, 112], // the original endpoint
+      [1170, 252, 98, -142, -34, 84],
+      [1336, 146, 95, -56, -108, 82],
+      [1654, 132, 113, 104, -108, 88],
+      [1750, 323, 108, 148, 16, 86],
+      [1554, 461, 111, 62, 118, 86],
+      [1215, 455, 108, -118, 100, 88],
     ];
-    const angles = [56, 28, 0, -28, -56];
-    const original = 2;
-    const dir = a => [Math.cos((a * Math.PI) / 180), -Math.sin((a * Math.PI) / 180)];
-    const rim = a => [X[0] + r * dir(a)[0], X[1] + r * dir(a)[1]];
-    // The endpoints land on a much larger ellipse than the ring they started on.
-    const land = a => [X[0] + reach[0] * dir(a)[0], X[1] + reach[1] * dir(a)[1]];
+    const home = [E[0] + cards[0][3], E[1] + cards[0][4]];
+    const X1 = [E[0] - 80, E[1] + 10];
     const bezier = (a, b, c, d) => u => {
       const v = 1 - u;
       return [0, 1].map(i => v * v * v * a[i] + 3 * v * v * u * b[i] + 3 * v * u * u * c[i] + u * u * u * d[i]);
     };
-    const C = land(0);
-    const arrive = u => [N[0] + (X[0] - N[0]) * u, N[1] + 9 * Math.sin(tau * u)];
-    const onward = u => [X[0] + (C[0] - X[0]) * u, X[1]];
-    const branches = angles.map(a => {
-      const s = rim(a),
-        e = land(a),
-        d = dir(a);
-      return bezier(s, [s[0] + 58 * d[0], s[1] + 58 * d[1]], [e[0] - 74, e[1] + (s[1] - e[1]) * 0.1], e);
+    const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+    const arrive = bezier(N, [N[0] + 62, N[1] - 2], [X[0] - 78, X[1] - 26], X);
+    const onward = bezier(X, [X[0] + 70, X[1] - 4], [X1[0] - 70, X1[1] + 14], X1);
+    const on = (a, s = 1) => [E[0] + s * A * Math.cos(a * deg), E[1] - s * B * Math.sin(a * deg)];
+    // The cone runs from the small sphere to the left side of the ellipsoid.
+    const U0 = [X[0] + r * Math.cos(58 * deg), X[1] - r * Math.sin(58 * deg)],
+      L0 = [U0[0], 2 * X[1] - U0[1]];
+    const rays = cards.slice(1).map(([, , , dx, dy]) => {
+      const end = [E[0] + dx, E[1] + dy];
+      return bezier(X, [X[0] + 64, X[1] + dy * 0.1], [end[0] - 76, end[1] - dy * 0.3], end);
     });
-    const stray = -42,
-      near = [C[0] + 11, C[1] + 11];
-    const random = bezier(rim(stray), [304, 301], [500, 262], near);
-    // Inner branches leave first.
-    const order = [1, 3, 0, 4];
+    const axes = [
+      [[X[0] + r * 1.3, X[1]], X[0] + 19, X[1] - 11],
+      [[X[0], X[1] - r * 1.55], X[0] + 14, X[1] - r * 1.55 + 13],
+      [[X[0] - r * 1.08, X[1] + r * 1.02], X[0] - r * 1.08 - 20, X[1] + r * 1.02 + 15],
+    ];
 
     let seed = 11;
     const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
     const cloud = [];
-    while (cloud.length < 150) {
+    while (cloud.length < 120) {
       const radius = 25 * Math.sqrt(-2 * Math.log(1 - rand())),
         angle = tau * rand();
-      const dot = [N[0] + radius * Math.cos(angle), N[1] + radius * Math.sin(angle), 1.3 + 1.5 * rand(), tau * rand(), 1 + Math.floor(3 * rand())];
-      if (radius < 62) cloud.push(dot);
+      const speck = [N[0] + radius * Math.cos(angle), N[1] + radius * Math.sin(angle), 1 + 1.3 * rand(), tau * rand(), 1 + Math.floor(3 * rand())];
+      if (radius < R - 5) cloud.push(speck);
     }
 
-    function card(ctx, c, k, [x, y], scale, opacity, edge) {
+    function card(ctx, c, k, [x, y], scale, opacity) {
       if (opacity <= 0) return;
-      const [sx, sy, side] = crops[k],
+      const [sx, sy, side, , , size] = cards[k],
         s = size * scale,
         box = [x - s / 2, y - s / 2, s, s, s * 0.15];
       ctx.save();
@@ -145,8 +150,8 @@
       ctx.beginPath();
       ctx.roundRect(...box);
       ctx.shadowColor = c.shadow;
-      ctx.shadowBlur = 16 * jive.scale;
-      ctx.shadowOffsetY = 5 * jive.scale;
+      ctx.shadowBlur = 14 * jive.scale;
+      ctx.shadowOffsetY = 4 * jive.scale;
       fill(ctx, c.frame);
       ctx.shadowColor = 'transparent';
       ctx.clip();
@@ -157,187 +162,202 @@
       ctx.globalAlpha = opacity;
       ctx.beginPath();
       ctx.roundRect(...box);
-      stroke(ctx, edge, 3.5);
+      stroke(ctx, c.frame, 3.5);
       ctx.restore();
     }
     function pop(u) {
       const v = Math.min(1, Math.max(0, u)) - 1;
       return 1 + 2.4 * v * v * v + 1.4 * v * v;
     }
-    function point(ctx, c, pos, color, radius = 7) {
+    function point(ctx, c, pos, radius = 6) {
       ellipse(ctx, ...pos, radius, radius);
-      fill(ctx, color);
-      stroke(ctx, c.bg, 2.6);
+      fill(ctx, c.ink);
+      stroke(ctx, c.bg, 2.2);
     }
-    function math(ctx, sub, x, y, color) {
+    function words(ctx, str, x, y, color, size = 25) {
+      ctx.font = size + 'px ' + serif;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = color;
+      ctx.fillText(str, x, y);
+    }
+    function math(ctx, base, sub, x, y, color, size = 27) {
       ctx.fillStyle = color;
       ctx.textAlign = 'right';
-      ctx.font = 'italic 31px Newsreader,Georgia,serif';
-      ctx.fillText('x', x + 3, y);
+      ctx.font = 'italic ' + size + 'px ' + serif;
+      ctx.fillText(base, x + 2, y);
       ctx.textAlign = 'left';
-      ctx.font = 'italic 20px Newsreader,Georgia,serif';
-      ctx.fillText(sub, x + 4, y + 7);
+      ctx.font = 'italic ' + Math.round(size * 0.68) + 'px ' + serif;
+      ctx.fillText(sub, x + 3, y + size * 0.22);
     }
-    function caption(ctx, c, opacity, tag, color, lines) {
+    function faded(ctx, opacity, draw) {
       if (opacity <= 0) return;
       ctx.save();
       ctx.globalAlpha = opacity;
-      ctx.textAlign = 'left';
-      ctx.font = '600 19px Inter,system-ui,sans-serif';
-      if ('letterSpacing' in ctx) ctx.letterSpacing = '2.6px';
-      ctx.fillStyle = color;
-      ctx.fillText(tag, 34, 50);
-      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-      ctx.font = '500 26px Inter,system-ui,sans-serif';
-      ctx.fillStyle = c.ink;
-      lines.forEach((text, i) => ctx.fillText(text, 34, 87 + 33 * i));
+      draw();
       ctx.restore();
     }
 
     return (ctx, t) => {
       const c = themes[mode()];
-      // Everything except the noise fades before the loop restarts.
+      // Everything except the noise and the time axis fades before the loop restarts.
       const out = 1 - ease((t - 0.945) / 0.05);
+      const show = (from, span = 0.04) => ease((t - from) / span) * out;
+      const soft = tint(c.ink, 0.55);
       ctx.globalAlpha = 1;
       ctx.fillStyle = c.bg;
       ctx.fillRect(0, 0, width, height);
 
-      const halo = ctx.createRadialGradient(...N, 0, ...N, 76);
-      halo.addColorStop(0, tint(c.blue, 0.2));
-      halo.addColorStop(1, tint(c.blue, 0));
-      ellipse(ctx, ...N, 76, 76);
+      // Time axis.
+      arrow(ctx, [N[0], 424], [702, 424], tint(c.ink, 0.4), 1.5, 9);
+      for (const x of [N[0], X[0], E[0]]) line(ctx, [x, 416], [x, 424], soft, 1.5);
+      words(ctx, 'Gaussian noise', N[0], 457, c.text);
+      words(ctx, 'Image distribution', E[0], 457, c.text);
+      ctx.font = 'italic 25px ' + serif;
+      const lead = ctx.measureText('t').width;
+      ctx.font = '25px ' + serif;
+      const range = ' ∈ [0, 0.2]',
+        start = X[0] - (lead + ctx.measureText(range).width) / 2;
+      ctx.textAlign = 'left';
+      ctx.fillText(range, start + lead, 457);
+      ctx.font = 'italic 25px ' + serif;
+      ctx.fillText('t', start, 457);
+
+      // Gaussian noise.
+      const halo = ctx.createRadialGradient(...N, 0, ...N, R);
+      halo.addColorStop(0, tint(c.ink, 0.3));
+      halo.addColorStop(1, tint(c.ink, 0.03));
+      ellipse(ctx, ...N, R, R);
       fill(ctx, halo);
+      stroke(ctx, soft, 1.6, [0.1, 5.4]);
       for (const [x, y, radius, phase, speed] of cloud) {
-        ctx.globalAlpha = 0.3 + 0.3 * (0.5 + 0.5 * Math.sin(phase + tau * speed * t));
+        ctx.globalAlpha = 0.16 + 0.3 * (0.5 + 0.5 * Math.sin(phase + tau * speed * t));
         ellipse(ctx, x, y, radius, radius);
-        fill(ctx, c.blue);
+        fill(ctx, c.ink);
       }
       ctx.globalAlpha = 1;
-      math(ctx, '0', N[0], N[1] + 96, c.muted);
+      math(ctx, 'x', '0', N[0] - 4, N[1] + 33, c.text);
 
-      const toX = ease((t - 0.02) / 0.07),
-        toC = ease((t - 0.09) / 0.07);
-      const ring = ease((t - 0.2) / 0.04) * out;
-      const spread = order.map((k, j) => {
-        const start = 0.5 + 0.03 * j;
-        return {
-          k,
-          aim: ease((t - 0.45 - 0.015 * j) / 0.04) * out,
-          grow: ease((t - start) / 0.12),
-          landed: (t - start - 0.1) / 0.06,
-        };
+      const toX = ease((t - 0.02) / 0.08),
+        toE = ease((t - 0.24) / 0.08);
+
+      // The cone sweeps forward from the perturbation sphere and opens with the
+      // endpoint volume, whose slowly turning grid lets it read as a solid.
+      const cone = ease((t - 0.42) / 0.08),
+        volume = ease((t - 0.44) / 0.12),
+        s = 0.55 + 0.45 * volume;
+      faded(ctx, cone > 0 ? out : 0, () => {
+        ctx.beginPath();
+        ctx.rect(X[0], 0, (E[0] - X[0]) * cone, height);
+        ctx.clip();
+        ctx.beginPath();
+        ctx.moveTo(...U0);
+        for (let a = 128; a <= 232; a += 4) ctx.lineTo(...on(a, s));
+        ctx.lineTo(...L0);
+        ctx.closePath();
+        fill(ctx, tint(c.ink, 0.1));
+        line(ctx, U0, on(128, s), soft, 1.5);
+        line(ctx, L0, on(232, s), soft, 1.5);
+      });
+      faded(ctx, ease((t - 0.44) / 0.05) * out, () => {
+        const grid = tint(c.ink, 0.3);
+        ellipse(ctx, ...E, A * s, B * s);
+        fill(ctx, c.volume);
+        ellipse(ctx, ...E, A * s, B * s * 0.3);
+        stroke(ctx, grid, 1.2);
+        for (const turn of [0, 2.2]) {
+          ellipse(ctx, ...E, A * s * (0.56 + 0.3 * Math.sin(tau * 2 * t + turn)), B * s);
+          stroke(ctx, grid, 1.2);
+        }
+        ellipse(ctx, ...E, A * s, B * s);
+        stroke(ctx, c.ink, 2);
       });
 
-      // The region the endpoints sweep out.
-      const cone = ease((t - 0.58) / 0.12) * out;
-      if (cone > 0) {
-        const wash = ctx.createLinearGradient(X[0], 0, C[0], 0);
-        wash.addColorStop(0, tint(c.warm, 0));
-        wash.addColorStop(1, tint(c.warm, 0.17));
-        ctx.save();
-        ctx.globalAlpha = cone;
-        path(ctx, branches[0]);
-        for (let i = 0; i <= 40; i++) ctx.lineTo(...land(56 - (112 * i) / 40));
-        for (let i = 80; i >= 0; i--) ctx.lineTo(...branches[4](i / 80));
-        fill(ctx, wash);
-        path(ctx, u => land(66 - 132 * u));
-        stroke(ctx, tint(c.warm, 0.5), 2, [3, 9]);
-        ctx.restore();
-      }
-
-      // The unperturbed sample.
-      const course = ctx.createLinearGradient(N[0], 0, C[0], 0);
-      course.addColorStop(0, c.blue);
-      course.addColorStop(1, c.violet);
-      ctx.save();
-      ctx.globalAlpha = out;
-      if (toX > 0) {
-        path(ctx, arrive, 0, toX);
-        stroke(ctx, course, 3.4);
-      }
-      if (toC > 0) {
-        path(ctx, onward, 0, toC, 2);
-        stroke(ctx, course, 3.4);
-      }
-      ctx.restore();
-
-      if (ring > 0) {
-        ctx.save();
-        ctx.globalAlpha = ring;
-        ellipse(ctx, ...X, r * (0.6 + 0.4 * ring), r * (0.6 + 0.4 * ring));
-        fill(ctx, tint(c.violet, 0.07));
-        stroke(ctx, tint(c.violet, 0.6), 2);
-        ctx.restore();
-        math(ctx, 't', X[0] - 14, X[1] + r + 34, tint(c.muted, ring));
-      }
-
-      // A nudge in a random direction comes back to almost the same image.
-      const loose = within(t, 0.23, 0.43);
-      if (loose > 0) {
-        const grown = ease((t - 0.27) / 0.08);
-        ctx.save();
-        ctx.globalAlpha = loose;
-        const tip = rim(stray),
-          reachIn = ease((t - 0.23) / 0.04);
-        arrow(ctx, X, [X[0] + (tip[0] - X[0]) * reachIn, X[1] + (tip[1] - X[1]) * reachIn], c.grey, 3.4, 11);
-        if (grown > 0) {
-          path(ctx, random, 0, grown);
-          stroke(ctx, c.grey, 3, [7, 7]);
+      // The unperturbed sample: solid up to x_t, dashed onward to its endpoint x_1.
+      faded(ctx, out, () => {
+        if (toX > 0) {
+          path(ctx, arrive, 0, toX);
+          stroke(ctx, c.ink, 2.6);
         }
-        ctx.restore();
-        const slide = ease((t - 0.335) / 0.05);
-        if (slide > 0) card(ctx, c, original, [C[0] + 11 * slide, C[1] + 11 * slide], 1, loose * slide, c.grey);
-      }
-
-      // Nudges along the leading singular directions land far apart.
-      for (const { k, aim, grow } of spread) {
-        if (aim <= 0) continue;
-        const tip = rim(angles[k]);
-        ctx.save();
-        ctx.globalAlpha = aim;
-        if (grow > 0) {
-          path(ctx, branches[k], 0, grow);
-          stroke(ctx, tint(c.warm, 0.22), 9);
-          path(ctx, branches[k], 0, grow);
-          stroke(ctx, c.warm, 3.2);
+        if (toE > 0) {
+          path(ctx, onward, 0, toE);
+          stroke(ctx, c.ink, 2.2, [7, 6]);
         }
-        arrow(ctx, X, [X[0] + (tip[0] - X[0]) * aim, X[1] + (tip[1] - X[1]) * aim], c.warm, 3.4, 11);
-        ctx.restore();
-      }
-      // Once everything has landed, small pulses keep travelling outward.
-      const steady = ease((t - 0.7) / 0.04) * out;
+      });
+
+      // Samples keep streaming through the cone once everything is in place.
+      const steady = show(0.72);
       if (steady > 0)
-        spread.forEach(({ k }, j) => {
-          const u = (5 * t + 0.29 * j) % 1;
-          ctx.save();
-          ctx.globalAlpha = steady * Math.sin(Math.PI * u);
-          ellipse(ctx, ...branches[k](u * 0.86), 4.6, 4.6);
-          fill(ctx, c.warm);
-          ctx.restore();
+        rays.forEach((ray, j) => {
+          const u = (4 * t + 0.37 * j) % 1;
+          faded(ctx, 0.75 * steady * Math.sin(Math.PI * u), () => {
+            ellipse(ctx, ...ray(0.08 + 0.8 * u), 3.6, 3.6);
+            fill(ctx, c.ink);
+          });
         });
 
-      card(ctx, c, original, C, 0.7 + 0.3 * pop((t - 0.148) / 0.06), ease((t - 0.148) / 0.03) * out, c.frame);
-      for (const { k, grow, landed } of spread) {
-        if (grow > 0 && landed < 0.35) point(ctx, c, branches[k](grow), c.warm, 6.5);
-        card(ctx, c, k, land(angles[k]), 0.7 + 0.3 * pop(landed), ease(landed * 2) * out, c.frame);
-      }
+      // Local perturbation space at x_t.
+      const grown = ease((t - 0.1) / 0.045);
+      faded(ctx, grown * out, () => {
+        const s = r * (0.5 + 0.5 * grown);
+        const shade = ctx.createRadialGradient(X[0], X[1] + 7, 0, ...X, s);
+        shade.addColorStop(0, tint(c.ink, 0.42));
+        shade.addColorStop(1, tint(c.ink, 0.1));
+        ellipse(ctx, ...X, s, s);
+        fill(ctx, shade);
+        stroke(ctx, c.ink, 1.8);
+        ellipse(ctx, ...X, s, s * 0.3);
+        stroke(ctx, soft, 1.2);
+        ellipse(ctx, ...X, s * (0.5 + 0.32 * Math.sin(tau * 3 * t)), s);
+        stroke(ctx, soft, 1.2);
+      });
+      axes.forEach(([tip, x, y], i) => {
+        const reach = ease((t - 0.14 - 0.027 * i) / 0.04);
+        faded(ctx, reach * out, () => {
+          arrow(ctx, X, mix(X, tip, reach), c.ink, 1.9, 9);
+          math(ctx, 'v', String(i + 1), x, y, c.text, 23);
+        });
+      });
+      faded(ctx, show(0.1), () => math(ctx, 'x', 't', X[0] - 2, X[1] + r + 34, c.text));
+      faded(ctx, show(0.2), () => {
+        words(ctx, 'Local perturbation', 306, 50, c.text);
+        words(ctx, 'space', 306, 78, c.text);
+        arrow(ctx, [320, 90], [X[0] + r * Math.cos(35 * deg) + 3, X[1] - r * Math.sin(35 * deg) - 3], c.ink, 1.5, 9);
+      });
+      faded(ctx, show(0.56), () => {
+        words(ctx, 'Maximal endpoint volume', 566, 50, c.text);
+        const [x, y] = on(80);
+        arrow(ctx, [566, 62], [x + 1, y - 4], c.ink, 1.5, 9);
+      });
 
-      if (t > 0.02 && t < 0.16) point(ctx, c, t < 0.09 ? arrive(toX) : onward(toC), c.violet, 7.5);
-      point(ctx, c, N, c.blue, 6.5);
-      if (t > 0.085) {
-        ctx.save();
-        ctx.globalAlpha = out;
-        point(ctx, c, X, c.violet, 7);
-        ctx.restore();
+      // x_1 and the image it decodes to.
+      faded(ctx, show(0.315, 0.03), () => {
+        line(ctx, X1, [home[0] - 50, X1[1] - 5], c.ink, 1.8);
+        point(ctx, c, X1, 5);
+        math(ctx, 'x', '1', X1[0] - 5, X1[1] - 12, c.text, 24);
+      });
+      // The other endpoints spread out from the original one.
+      for (let k = 1; k < cards.length; k++) {
+        const u = (t - 0.52 - 0.025 * (k - 1)) / 0.08;
+        if (u <= 0) continue;
+        card(ctx, c, k, mix(home, [E[0] + cards[k][3], E[1] + cards[k][4]], pop(u)), 0.6 + 0.4 * ease(u), ease(u * 2.5) * out);
       }
+      card(ctx, c, 0, home, 0.7 + 0.3 * pop((t - 0.33) / 0.055), ease((t - 0.33) / 0.03) * out);
+      faded(ctx, show(0.375), () => {
+        const y = home[1] + cards[0][5] / 2 + 5;
+        ctx.beginPath();
+        ctx.roundRect(home[0] - 77, y, 154, 24, 7);
+        fill(ctx, tint(c.tag, 0.94));
+        words(ctx, 'original endpoint', home[0], y + 18, c.text, 18);
+      });
 
-      caption(ctx, c, within(t, 0.01, 0.2), 'SAMPLE', c.violet, ['Noise flows to an image.']);
-      caption(ctx, c, within(t, 0.22, 0.43), 'RANDOM NUDGE', c.muted, ['The image changes little.']);
-      caption(ctx, c, within(t, 0.45, 0.945), 'JIVE NUDGE', c.warm, ['Steered by the Jacobian:', 'diverse images.']);
+      if (toX > 0 && toX < 1) point(ctx, c, arrive(toX), 6.5);
+      if (toE > 0 && toE < 1) point(ctx, c, onward(toE), 5.5);
+      point(ctx, c, N, 6);
+      faded(ctx, toX >= 1 ? out : 0, () => point(ctx, c, X, 5.5));
     };
   }
   jive.scale = 2;
-  jive.span = 10000;
+  jive.span = 11000;
 
   // The same pair of nearby inputs is evaluated once by each model.
   // Draw the trajectories first, then reveal both predictions in a single frame.
@@ -352,7 +372,8 @@
         band: '#1a3046', excess: '#50291d', ring: '#121a24',
       },
     };
-    const left = 58, right = 652, delta = 28;
+    const left = 58, right = 652, delta = 28, bracket = right + 28;
+    const x = u => left + (right - left) * u;
 
     function trajectory(points) {
       return u => {
@@ -378,14 +399,13 @@
       const trajectories = layer();
       const prediction = layer();
       const navy = c.ink, blue = c.blue;
-      const samples = [];
+      const samples = [], gaps = [];
 
       function lane(title, titleY, color, ref, neighbor) {
         paper.font = '36px Georgia,serif';
         paper.textAlign = 'left';
         paper.fillStyle = navy;
         paper.fillText(title, 36, titleY);
-        const x = u => left + (right - left) * u;
         const rim = (u, offset) => [x(u), ref(u) + delta * offset];
         const steps = 320;
         function shadeToBoundary(edge, tint) {
@@ -403,18 +423,16 @@
         }
         line(paper, [left, ref(0)], [left, neighbor(0)], navy, 2.5);
         label(paper, 'δ', 29, ref(0) - delta / 2 + 10, navy, 33);
-        const bracket = right + 28;
-        line(prediction, [bracket, ref(1)], [bracket, neighbor(1)], color, 2.8);
+        gaps.push({from: ref(1), to: neighbor(1), color});
         for (const [curve, ink] of [[ref, blue], [neighbor, color]]) {
           path(trajectories, u => [x(u), curve(u)], 0, 1, steps);
           stroke(trajectories, ink + 'a0', 3.6);
           const start = [left, curve(0)], end = [right, curve(1)];
-          samples.push({start, end, ink});
+          samples.push({start, end, ink, curve});
           // Stop just short of the output dot so the arrowhead remains distinct.
           const tip = [right - 17, end[1] - 17 * (end[1] - start[1]) / (right - left)];
           arrow(prediction, start, tip, c.ring + 'df', 9, 26);
           arrow(prediction, start, tip, ink, 5, 21);
-          line(prediction, [bracket - 6, end[1]], [bracket + 6, end[1]], color, 2.8);
           dot(prediction, end, ink, 11, c.ring);
         }
       }
@@ -425,13 +443,13 @@
       line(paper, [left, 441], [285, 441], navy, 2.5);
       label(paper, '1 step', 355, 451, navy, 34, false);
       arrow(paper, [425, 441], [right, 441], navy, 2.5, 16);
-      return {paper, trajectories, prediction, samples, ring: c.ring};
+      return {paper, trajectories, prediction, samples, gaps, ring: c.ring};
     }
     const built = {};
 
     return (ctx, t) => {
       const theme = mode();
-      const {paper, trajectories, prediction, samples, ring} = built[theme] || (built[theme] = build(themes[theme]));
+      const {paper, trajectories, prediction, samples, gaps, ring} = built[theme] || (built[theme] = build(themes[theme]));
       ctx.drawImage(paper.canvas, 0, 0);
       const phase = (2 * t) % 1;
       const drawn = 0.4, jump = 0.54;
@@ -442,6 +460,9 @@
       ctx.globalAlpha = opacity;
       ctx.drawImage(trajectories.canvas, 0, 0, revealWidth, height, 0, 0, revealWidth, height);
       ctx.restore();
+      // A head rides each trajectory while it is being integrated.
+      if (progress > 0 && progress < 1)
+        for (const {curve, ink} of samples) dot(ctx, [x(progress), curve(progress)], ink, 6, ring);
 
       const landed = phase >= jump;
       const pulse = landed ? 1 - ease((phase - jump) / 0.18) : ease((phase - drawn) / (jump - drawn));
@@ -461,11 +482,20 @@
         ctx.save();
         ctx.globalAlpha = opacity;
         ctx.drawImage(prediction.canvas, 0, 0);
+        // Then measure how far apart the two outputs ended up.
+        const measured = ease((phase - jump - 0.02) / 0.1);
+        for (const {from, to, color} of gaps) {
+          const reach = from + (to - from) * measured;
+          line(ctx, [bracket, from], [bracket, reach], color, 2.8);
+          line(ctx, [bracket - 6, from], [bracket + 6, from], color, 2.8);
+          line(ctx, [bracket - 6, reach], [bracket + 6, reach], color, 2.8);
+        }
         ctx.restore();
       }
       for (const {start, ink} of samples) dot(ctx, start, ink, landed ? 11 - 3 * opacity : 11, ring);
     };
   }
+  flow.span = 9000;
 
   // Schematic feature pyramid. Both sides use nested crops from one CC0
   // micrograph. The tinted maps illustrate scale, not measured activations.
@@ -559,7 +589,33 @@
         path(ctx, u => wire(i, u, d));
         stroke(ctx, colors[i], 3.3);
         tile(ctx, x, y + (i - 1) * d, size, views[i], colors[i], edge);
-        if (q < 0.67) dot(ctx, wire(i, q / 0.67, d), colors[i], 10, theme === 'dark' ? bg : '#fff');
+        // The signals leave one after another, each with a short tail.
+        const u = (q - 0.05 * i) / 0.58;
+        if (u <= 0 || u >= 1) continue;
+        ctx.save();
+        ctx.globalAlpha = 0.36;
+        for (let j = 1; j <= 3; j++) {
+          path(ctx, v => wire(i, v, d), Math.max(0, u - 0.09 * j), u, 14);
+          stroke(ctx, colors[i], 12 - 2.4 * j);
+        }
+        ctx.restore();
+        dot(ctx, wire(i, u, d), colors[i], 10, theme === 'dark' ? bg : '#fff');
+      }
+      // A single outline spreads from the stack as the three scales fuse.
+      const fused = (q - 0.7) / 0.2;
+      if (fused > 0 && fused < 1) {
+        const w = size * (1 + 0.16 * ease(fused)),
+          h = w * 0.55;
+        ctx.save();
+        ctx.globalAlpha = 0.75 * (1 - fused);
+        ctx.beginPath();
+        ctx.moveTo(x - w, y);
+        ctx.lineTo(x, y - h);
+        ctx.lineTo(x + w, y);
+        ctx.lineTo(x, y + h);
+        ctx.closePath();
+        stroke(ctx, colors[1], 4);
+        ctx.restore();
       }
     };
   }
