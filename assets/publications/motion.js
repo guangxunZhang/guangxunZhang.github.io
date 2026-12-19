@@ -71,10 +71,10 @@
     ctx.fillText(str, x, y);
   }
 
-  // JIVE, laid out after Fig. 1 of the paper and built up in the order it reads.
-  // A sample leaves Gaussian noise. At an early point x_t a small perturbation is
-  // drawn from the leading singular directions v1..v3 of the endpoint Jacobian.
-  // The perturbed samples fill a much larger volume around the original endpoint.
+  // JIVE, laid out after Fig. 1 of the paper. A sample flows from Gaussian noise
+  // through x_t to its original endpoint. Then the local perturbation space opens
+  // at x_t along the leading singular directions v1..v3 of the endpoint Jacobian,
+  // and the perturbed samples travel out to fill a much larger endpoint volume.
   // The image crops come from that figure.
   function jive(samples) {
     const themes = {
@@ -237,13 +237,13 @@
       ctx.globalAlpha = 1;
       math(ctx, 'x', '0', N[0] - 4, N[1] + 33, c.text);
 
-      const toX = ease((t - 0.017) / 0.068),
-        toE = ease((t - 0.2) / 0.068);
+      const toX = ease((t - 0.017) / 0.058),
+        toE = ease((t - 0.075) / 0.065);
 
       // The cone sweeps forward from the perturbation sphere and opens with the
       // endpoint volume, whose slowly turning grid lets it read as a solid.
-      const cone = ease((t - 0.36) / 0.07),
-        volume = ease((t - 0.37) / 0.1),
+      const cone = ease((t - 0.38) / 0.07),
+        volume = ease((t - 0.39) / 0.08),
         s = 0.55 + 0.45 * volume;
       faded(ctx, cone > 0 ? out : 0, () => {
         ctx.beginPath();
@@ -258,7 +258,7 @@
         line(ctx, U0, on(128, s), soft, 1.5);
         line(ctx, L0, on(232, s), soft, 1.5);
       });
-      faded(ctx, ease((t - 0.37) / 0.045) * out, () => {
+      faded(ctx, ease((t - 0.39) / 0.045) * out, () => {
         const grid = tint(c.ink, 0.3);
         ellipse(ctx, ...E, A * s, B * s);
         fill(ctx, c.volume);
@@ -308,7 +308,7 @@
         });
 
       // Local perturbation space at x_t.
-      const grown = ease((t - 0.085) / 0.038);
+      const grown = ease((t - 0.25) / 0.04);
       faded(ctx, grown * out, () => {
         const s = r * (0.5 + 0.5 * grown);
         const shade = ctx.createRadialGradient(X[0], X[1] + 7, 0, ...X, s);
@@ -323,14 +323,14 @@
         stroke(ctx, soft, 1.2);
       });
       axes.forEach(([tip, x, y], i) => {
-        const reach = ease((t - 0.118 - 0.023 * i) / 0.034);
+        const reach = ease((t - 0.28 - 0.023 * i) / 0.034);
         faded(ctx, reach * out, () => {
           arrow(ctx, X, mix(X, tip, reach), c.ink, 1.9, 9);
           math(ctx, 'v', String(i + 1), x, y, c.text, 23);
         });
       });
-      faded(ctx, show(0.085), () => math(ctx, 'x', 't', X[0] - 2, X[1] + r + 34, c.text));
-      faded(ctx, show(0.17), () => {
+      faded(ctx, show(0.07), () => math(ctx, 'x', 't', X[0] - 2, X[1] + r + 34, c.text));
+      faded(ctx, show(0.33), () => {
         words(ctx, 'Local perturbation', 306, 50, c.text);
         words(ctx, 'space', 306, 78, c.text);
         arrow(ctx, [320, 90], [X[0] + r * Math.cos(35 * deg) + 3, X[1] - r * Math.sin(35 * deg) - 3], c.ink, 1.5, 9);
@@ -342,17 +342,17 @@
       });
 
       // x_1 and the image it decodes to.
-      faded(ctx, show(0.266, 0.025), () => {
+      faded(ctx, show(0.138, 0.025), () => {
         line(ctx, X1, [home[0] - 50, X1[1] - 5], c.ink, 1.8);
         point(ctx, c, X1, 5);
         math(ctx, 'x', '1', X1[0] - 5, X1[1] - 12, c.text, 24);
       });
-      card(ctx, c, 0, home, 0.7 + 0.3 * pop((t - 0.28) / 0.047), ease((t - 0.28) / 0.025) * out);
+      card(ctx, c, 0, home, 0.7 + 0.3 * pop((t - 0.15) / 0.047), ease((t - 0.15) / 0.025) * out);
       flights.forEach(({ ray, go, landed }, j) => {
         if (go > 0 && go < 1) point(ctx, c, ray(go), 5.5);
         if (landed > 0) card(ctx, c, j + 1, ray(1), 0.7 + 0.3 * pop(landed), ease(landed * 2) * out);
       });
-      faded(ctx, show(0.317), () => {
+      faded(ctx, show(0.185), () => {
         const y = home[1] + cards[0][5] / 2 + 5;
         ctx.beginPath();
         ctx.roundRect(home[0] - 77, y, 154, 24, 7);
